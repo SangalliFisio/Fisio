@@ -293,6 +293,16 @@
         </div>
     </div>
 
+    <div id="screens-modal" class="fixed inset-0 z-[65] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 animate-fade-in">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div><h3 class="text-lg font-bold text-slate-900">Dove mostrare</h3><p id="screens-subtitle" class="text-xs text-slate-500 mt-0.5"></p></div>
+                <button type="button" onclick="closeModal('screens-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="screens-body" class="space-y-2"></div>
+        </div>
+    </div>
+
     <div id="cat-form-modal" class="fixed inset-0 z-[70] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
@@ -1821,13 +1831,16 @@
 
         const fc = v => formatCurrency(v);
         const catById = id => (state.categories || []).find(c => c.id === id);
-        const catHidden = id => { const c = catById(id); return !!(c && c.hidden); };
+        const HIDE_SCREENS = ['work', 'report', 'payments'];
+        const hiddenIn = (c, screen) => !!(c && (c.hideIn || []).includes(screen));
+        const hiddenAll = c => !!c && HIDE_SCREENS.every(k => hiddenIn(c, k));
+        const catHidden = id => hiddenAll(catById(id));
         // voce nascosta dalle impostazioni (categoria o sottocategoria): sparisce da lavoro, report e incassi
         function isHiddenKey(k) {
             const [ci, si] = String(k).split(':');
             const c = catById(ci);
             if (!c) return false;
-            if (c.hidden) return true;
+            if (hiddenAll(c)) return true;
             if (si) { const sub = (c.subs || []).find(x => x.id === si); return !!(sub && sub.hidden); }
             return false;
         }
@@ -1863,7 +1876,7 @@
             const wd = new Date(y, m - 1, d).toLocaleDateString('it-IT', { weekday: 'long' });
             return `${wd} ${formatDateShortIT(isoDate)}`;
         }
-        const visibleCats = ms => state.categories.filter(c => c.mode !== 'cash' && !c.hidden && (!c.deleted || (ms && ms.byCat[c.id])));
+        const visibleCats = ms => state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'report') && (!c.deleted || (ms && ms.byCat[c.id])));
 
         // ---- impostazioni salvate (categorie, tariffe, aspetto) ----
         function getSettingsObj(withLook) {
@@ -1881,7 +1894,7 @@
                 unit: String(c.unit || 'prestazione'),
                 deleted: !!c.deleted,
                 purged: !!c.purged,
-                hidden: !!c.hidden,
+                hideIn: HIDE_SCREENS.filter(x => Array.isArray(c.hideIn) ? c.hideIn.includes(x) : !!c.hidden),
                 icon: CAT_ICONS.includes(c.icon) ? c.icon : null,
                 subs: (Array.isArray(c.subs) ? c.subs : []).map(s => ({ id: String(s.id), name: String(s.name || 'Sottocategoria'), deleted: !!s.deleted, purged: !!s.purged, hidden: !!s.hidden }))
             };
@@ -2186,22 +2199,24 @@
 
         function renderAmountCard(c, rec) {
             const val = Number(rec.counts[c.id]) || 0;
+            const ms = getMonthStats(state.selectedDate.slice(0, 7));
+            const mTot = (ms.byCat[c.id] || {}).euro || 0;
             return `<div class="pal-${c.color} bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between"><div>
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="w-9 h-9 rounded-xl pc-ico flex items-center justify-center shrink-0"><i data-lucide="${catIconOf(c)}" class="w-5 h-5"></i></div>
                         <h3 class="text-base font-bold text-slate-900 leading-tight truncate">${escapeHTML(c.name)}</h3>
                     </div>
-                    <span class="text-base font-extrabold text-slate-900 tabular-nums">${fc(val)}</span>
+                    <span class="text-base font-extrabold text-slate-900 tabular-nums">${fc(mTot)}</span>
                 </div>
                 <div class="mt-4 flex items-center gap-2">
-                    <span class="text-sm font-semibold text-slate-500 shrink-0">Totale del giorno</span>
+                    <span class="text-sm font-semibold text-slate-500 shrink-0">Totale del mese</span>
                     <input type="number" step="0.01" min="0" inputmode="decimal" value="${val ? val.toFixed(2) : ''}" placeholder="0,00"
                         onchange="setAmountCount('${c.id}', this.value)"
                         class="flex-1 min-w-0 bg-slate-50 border border-slate-300 text-slate-900 text-base font-bold rounded-xl px-3 py-2.5 tabular-nums">
                     <span class="text-sm font-bold text-slate-500">€</span>
                 </div>
-                <p class="mt-2 text-[11px] text-slate-500">Inserisci il totale del mese nel giorno che ti serve (es. ultima domenica del mese).</p>
+                <p class="mt-2 text-xs font-semibold text-slate-600">Giorni lavorati: <span class="tabular-nums">${monthWorkStats(ms).days}</span></p>
             </div></div>`;
         }
 
@@ -2291,7 +2306,7 @@
             const rec = getDayRecord(state.selectedDate);
             const cont = document.getElementById('services-container');
             if (cont) {
-                cont.innerHTML = state.categories.filter(c => !c.deleted && !c.hidden).map(c => renderCategoryCard(c, ds, rec)).join('')
+                cont.innerHTML = state.categories.filter(c => !c.deleted && !hiddenIn(c, 'work')).map(c => renderCategoryCard(c, ds, rec)).join('')
                     || `<p class="col-span-full text-center text-sm text-slate-500 py-6">Nessuna categoria attiva: creane una dalle impostazioni.</p>`;
             }
             renderReport();
@@ -2329,7 +2344,7 @@
             const prefix = state.selectedDate.slice(0, 7);
             const ms = getMonthStats(prefix);
             document.getElementById('month-detail-subtitle').textContent =
-                `${getMonthLabelIT(prefix)} · ${ms.daysBreakdown.length} giorni lavorati · ${fc(ms.totalEuro)}`;
+                `${getMonthLabelIT(prefix)} · ${monthWorkStats(ms).days} giorni lavorati · ${fc(ms.totalEuro)}`;
             const container = document.getElementById('month-detail-content');
             container.innerHTML = ms.daysBreakdown.length === 0
                 ? `<div class="text-center py-8 text-slate-500 text-sm">Nessuna prestazione registrata in questo mese.</div>`
@@ -2376,7 +2391,8 @@
         function openMonthSummaryModal() {
             const prefix = state.selectedDate.slice(0, 7);
             const ms = getMonthStats(prefix);
-            const avg = ms.daysBreakdown.length ? ms.totalEuro / ms.daysBreakdown.length : 0;
+            const wk = monthWorkStats(ms);
+            const avg = wk.avg;
             document.getElementById('month-summary-subtitle').textContent = `${getMonthLabelIT(prefix)} · Riepilogo maturato`;
             const box = (l, v) => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">${l}</span><span class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">${v}</span></div>`;
             const catRows = visibleCats(ms).map(c => {
@@ -2385,7 +2401,7 @@
             }).join('');
             const showPatients = Object.keys(ms.privateByPatient).length > 0;
             document.getElementById('month-summary-content').innerHTML = `
-                <div class="grid grid-cols-3 gap-2.5">${box('Maturato Mese', fc(ms.totalEuro))}${box('Giorni Lavorati', ms.daysBreakdown.length)}${box('Media / Giorno', fc(avg))}</div>
+                <div class="grid grid-cols-3 gap-2.5">${box('Maturato Mese', fc(ms.totalEuro))}${box('Giorni Lavorati', wk.days)}${box('Media / Giorno', fc(avg))}</div>
                 <div class="p-3.5 rounded-xl border border-slate-200/80 space-y-2 text-xs">${catRows}</div>
                 ${showPatients ? `<div><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Pazienti Privati del Mese (clicca per date e incasso)</h4><div class="space-y-2">${patientRowsHTML(ms, false)}</div></div>` : ''}`;
             document.getElementById('month-summary-modal').classList.remove('hidden');
@@ -2461,7 +2477,7 @@
         // ---- incassi ----
         let payMonthPrefix = null;
         const activeCatOptions = (selected, includeId) => state.categories
-            .filter(c => c.mode !== 'cash' && (!c.hidden || c.id === includeId) && (!c.deleted || c.id === includeId))
+            .filter(c => c.mode !== 'cash' && (!hiddenAll(c) || c.id === includeId) && (!c.deleted || c.id === includeId))
             .map(c => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('');
 
         function openQuickPaymentModal(presetKey) {
@@ -2469,7 +2485,7 @@
             payMonthPrefix = prefix;
             const ms = getMonthStats(prefix);
             let opts = `<option value="month">Totale mese (${fc(ms.totalEuro)})</option>` +
-                state.categories.filter(c => !c.deleted && !c.hidden && c.mode !== 'cash').map(c => `<option value="cat:${c.id}">${escapeHTML(c.name)} mese (${fc((ms.byCat[c.id] || {}).euro || 0)})</option>`).join('');
+                state.categories.filter(c => !c.deleted && !hiddenAll(c) && c.mode !== 'cash').map(c => `<option value="cat:${c.id}">${escapeHTML(c.name)} mese (${fc((ms.byCat[c.id] || {}).euro || 0)})</option>`).join('');
             const pats = Object.keys(ms.privateByPatient);
             if (pats.length) {
                 opts += `<optgroup label="Paziente Privato del Mese">` + pats.map(pn =>
@@ -2638,11 +2654,11 @@
                     </span>
                 </div>`;
             let html = state.categories.filter(c => !c.deleted).map(c => `
-                <div class="pal-${c.color} p-3 rounded-xl border border-slate-200 bg-slate-50/70" style="${c.hidden ? 'opacity:.55' : ''}">
+                <div class="pal-${c.color} p-3 rounded-xl border border-slate-200 bg-slate-50/70" style="${hiddenAll(c) ? 'opacity:.55' : ''}">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full pc-dot shrink-0"></span><span class="text-sm font-bold text-slate-900 truncate">${escapeHTML(c.name)}</span></div>
                         <span class="flex shrink-0">
-                            <button type="button" onclick="toggleHidden('cat','${c.id}')" class="${IC_BTN}" title="${c.hidden ? 'Nascosta: tocca per mostrare' : 'Visibile: tocca per nascondere'}"><i data-lucide="${c.hidden ? 'eye-off' : 'eye'}" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="openScreensModal('${c.id}')" class="${IC_BTN}" title="Dove mostrare"><i data-lucide="${(c.hideIn || []).length ? 'eye-off' : 'eye'}" class="w-4 h-4"></i></button>
                             <button type="button" onclick="openCatForm('cat','${c.id}')" class="${IC_BTN}" title="Modifica"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                             <button type="button" onclick="deleteCat('${c.id}')" class="${IC_BTN}" title="Elimina"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                         </span>
@@ -2701,6 +2717,44 @@
             afterCatChange();
             showToast('Sottocategoria eliminata definitivamente');
         }
+        let screensCatId = null;
+        const SCREEN_LABELS = { work: 'Lavoro', report: 'Report', payments: 'Incassi' };
+        function openScreensModal(cid) {
+            const c = catById(cid);
+            if (!c) return;
+            screensCatId = cid;
+            document.getElementById('screens-subtitle').textContent = c.name;
+            renderScreensModal();
+            document.getElementById('screens-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function renderScreensModal() {
+            const c = catById(screensCatId);
+            if (!c) return;
+            document.getElementById('screens-body').innerHTML = HIDE_SCREENS.map(k => `
+                <label class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                    <span class="text-sm font-bold text-slate-900">Mostra in ${SCREEN_LABELS[k]}</span>
+                    <input type="checkbox" class="w-4 h-4 accent-teal-600" ${hiddenIn(c, k) ? '' : 'checked'} onchange="setScreenShown('${k}', this.checked)">
+                </label>`).join('');
+        }
+        function setScreenShown(key, shown) {
+            const c = catById(screensCatId);
+            if (!c) return;
+            const set = new Set(c.hideIn || []);
+            if (shown) set.delete(key); else set.add(key);
+            c.hideIn = HIDE_SCREENS.filter(k => set.has(k));
+            afterCatChange();
+            renderScreensModal();
+            lucide.createIcons();
+        }
+        // giorni lavorati del mese: solo i giorni con prestazioni (non quelli con il solo importo mensile)
+        function monthWorkStats(ms) {
+            const isWork = ds => Object.entries(ds.byCat).some(([id, b]) => { const c = catById(id); return b.count > 0 && (!c || c.mode !== 'amount'); });
+            const days = ms.daysBreakdown.filter(isWork).length;
+            const amtEuro = Object.entries(ms.byCat).reduce((a, [id, b]) => { const c = catById(id); return c && c.mode === 'amount' ? a + b.euro : a; }, 0);
+            return { days, amtEuro, avg: days ? (ms.totalEuro - amtEuro) / days : 0 };
+        }
+
         function toggleHidden(kind, cid, sid) {
             const c = catById(cid);
             if (!c) return;
@@ -3336,7 +3390,7 @@
                         <i data-lucide="chevron-right" class="w-4 h-4 pc-mid"></i>
                     </span>
                 </button>`;
-            let html = state.categories.filter(c => c.mode !== 'cash' && !c.hidden && (!c.deleted || sums[c.id])).map(c => row(c.id, c.color, c.name, sums[c.id] || 0)).join('');
+            let html = state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'payments') && (!c.deleted || sums[c.id])).map(c => row(c.id, c.color, c.name, sums[c.id] || 0)).join('');
             if (sums['?']) html += row('?', 'gray', 'Altro', sums['?']);
             document.getElementById('kpi-cats').innerHTML = html;
             renderCashBox();
@@ -3435,7 +3489,8 @@
                     </button>`;
             }).join('');
 
-            const avgDay = ms.daysBreakdown.length ? ms.totalEuro / ms.daysBreakdown.length : 0;
+            const wkR = monthWorkStats(ms);
+            const avgDay = wkR.avg;
             const monthCard = document.getElementById('month-summary-card');
             if (monthCard) {
                 monthCard.innerHTML = `
@@ -3445,7 +3500,7 @@
                     </div>
 
                     <div class="mt-3 grid grid-cols-2 gap-2.5">
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">Giorni lavorati</span><span class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">${ms.daysBreakdown.length}</span></div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">Giorni lavorati</span><span class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">${wkR.days}</span></div>
                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">Media / giorno</span><span class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">${fc(avgDay)}</span></div>
                     </div>
 
@@ -3497,7 +3552,7 @@
             if (!el) return;
             const { slots, title } = chartData();
             if (chartSel !== null && !slots[chartSel]) chartSel = null;
-            const cats = state.categories.filter(c => c.mode !== 'cash' && !c.hidden && (!c.deleted || slots.some(s => s.byCat[c.id])));
+            const cats = state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'report') && (!c.deleted || slots.some(s => s.byCat[c.id])));
             const max = Math.max(0, ...slots.map(s => s.total));
             const step = niceStep((max || 40) / 4);
             const top = Math.max(step, Math.ceil(max / step) * step);
