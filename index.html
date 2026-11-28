@@ -789,6 +789,7 @@
             dailyLogs: {},
             patients: [...DEFAULT_PATIENTS],
             selectedPrivatePatient: DEFAULT_PATIENTS[0],
+            patientsArchive: [],       // Privati rimossi dal menu (riaggiungibili dall'archivio)
             cashPatients: [],          // Privati Cash: [{ id, name, deleted, rates: [{ from, rate }] }]
             selectedCashPatient: '',
             cashPayments: [],          // incassi Privati Cash registrati a mano: [{ id, patientId, amount, date, note }]
@@ -1458,7 +1459,45 @@
             }
         }
 
+        function restorePrivatePatient(name) {
+            state.patientsArchive = (state.patientsArchive || []).filter(p => p !== name);
+            if (!state.patients.includes(name)) state.patients.push(name);
+            state.selectedPrivatePatient = name;
+            persistChanges({ syncCloud: false });
+            renderPatientsArchive();
+            renderWorkView();
+            showToast(`Riaggiunto: ${name}`);
+        }
+
+        function renderPatientsArchive() {
+            const modal = document.getElementById('patients-modal');
+            if (!modal) return;
+            const inner = modal.firstElementChild;
+            let box = document.getElementById('patients-archive');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'patients-archive';
+                box.className = 'mt-5 pt-4 border-t border-slate-100';
+                inner.appendChild(box);
+            }
+            const names = (state.patientsArchive || []).filter(n => !state.patients.includes(n));
+            box.innerHTML = `
+                <button type="button" onclick="document.getElementById('patients-archive-list').classList.toggle('hidden')"
+                    class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-bold text-slate-700 cursor-pointer">
+                    <span>Archivio</span><span class="text-xs font-semibold text-slate-500">${names.length} ${names.length === 1 ? 'paziente' : 'pazienti'} rimossi</span>
+                </button>
+                <div id="patients-archive-list" class="hidden mt-2 space-y-1.5">
+                    ${names.map(n => `
+                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white">
+                            <span class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(n)}</span>
+                            <button type="button" onclick="restorePrivatePatient('${escapeAttr(n)}')" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer shrink-0">Riaggiungi</button>
+                        </div>`).join('') || '<p class="text-xs text-slate-500 px-1">Nessun paziente archiviato.</p>'}
+                </div>`;
+            lucide.createIcons();
+        }
+
         function openPatientsModal() {
+            renderPatientsArchive();
             const current = state.selectedPrivatePatient || state.patients[0] || '';
             document.getElementById('rename-current-label').textContent = current;
             document.getElementById('rename-patient-input').value = current;
@@ -1529,6 +1568,7 @@
             }
 
             state.patients = state.patients.filter(p => p !== targetName);
+            state.patientsArchive = (state.patientsArchive || []).filter(p => p !== targetName).concat([targetName]);
             if (state.patients.length === 0) {
                 state.patients = ['Paziente 1'];
             }
@@ -1826,7 +1866,7 @@
 
         // ---- impostazioni salvate (categorie, tariffe, aspetto) ----
         function getSettingsObj(withLook) {
-            const o = { categories: state.categories, rateHistory: state.rateHistory };
+            const o = { categories: state.categories, rateHistory: state.rateHistory, archivedPatients: state.patientsArchive || [] };
             if (withLook) { o.theme = state.theme; o.font = state.font; }
             return o;
         }
@@ -1870,6 +1910,9 @@
             if (withLook) {
                 state.theme = 'light';
                 state.font = 'tecnico';
+            }
+            if (Array.isArray(st.archivedPatients)) {
+                state.patientsArchive = st.archivedPatients.filter(x => typeof x === 'string' && x.trim());
             }
             if (Array.isArray(st.categories) && st.categories.length) {
                 state.categories = st.categories.map(sanitizeCat);
@@ -2078,12 +2121,11 @@
                     </div>
                     <span class="text-base font-extrabold text-slate-900 tabular-nums">${fc(cs.euro)}</span>
                 </div>
-                <div class="mt-3.5 flex items-center gap-2">
-                    <select id="cash-patient-select" onchange="onCashPatientSelectChange(event)"
-                        class="flex-1 min-w-0 bg-slate-50 border border-slate-300 text-slate-900 text-sm font-bold rounded-xl px-3 py-2 cursor-pointer">
-                        ${list.length ? list.map(p => `<option value="${escapeHTML(p.id)}" ${ap && p.id === ap.id ? 'selected' : ''}>${escapeHTML(p.name)}</option>`).join('') : '<option value="">Nessun paziente</option>'}
-                    </select>
-                    <button type="button" onclick="openCashPatientsModal()" class="px-3 py-2 rounded-xl pc-soft text-xs font-bold cursor-pointer shrink-0">+ Nuovo / Gestisci</button>
+                <div class="mt-3.5 grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    ${list.length ? list.map(p => `<button type="button" onclick="selectCashPatient('${escapeAttr(p.id)}')" class="${ap && p.id === ap.id ? 'pc-btn' : 'pc-soft'} px-2 py-2.5 rounded-xl text-sm font-bold truncate cursor-pointer transition-colors">${escapeHTML(p.name)}</button>`).join('') : '<span class="col-span-full text-xs text-slate-400">Nessun paziente</span>'}
+                </div>
+                <div class="mt-2 flex justify-end">
+                    <button type="button" onclick="openCashPatientsModal()" class="px-3 py-2 rounded-xl pc-soft text-xs font-bold cursor-pointer">+ Nuovo / Gestisci</button>
                 </div>
                 <div class="flex items-center justify-between gap-3 my-4">
                     <button type="button" onclick="updateCashPatientCount(-1)" aria-label="Riduci" class="w-11 h-11 ${BTN_MINUS}"><i data-lucide="minus" class="w-5 h-5"></i></button>
@@ -2159,12 +2201,11 @@
                     `<button type="button" onclick="selectPrivatePatient('${escapeAttr(pn)}')" title="Seleziona ${escapeHTML(pn)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg pc-soft text-xs font-semibold cursor-pointer" ${pn === ap ? 'style="box-shadow:0 0 0 2px var(--ac)"' : ''}>${escapeHTML(pn)}<span class="px-1.5 rounded-md pc-btn text-[11px]">${n}</span></button>`).join('')
                     || `<span class="text-xs text-slate-400">Nessun paziente</span>`;
                 body = `
-                    <div class="mt-3.5 flex items-center gap-2">
-                        <select id="private-patient-select" onchange="onPrivatePatientSelectChange(event)"
-                            class="flex-1 min-w-0 bg-slate-50 border border-slate-300 text-slate-900 text-sm font-bold rounded-xl px-3 py-2 cursor-pointer">
-                            ${state.patients.map(p => `<option value="${escapeHTML(p)}" ${p === ap ? 'selected' : ''}>${escapeHTML(p)}</option>`).join('')}
-                        </select>
-                        <button type="button" onclick="openPatientsModal()" class="px-3 py-2 rounded-xl pc-soft text-xs font-bold cursor-pointer shrink-0">+ Nuovo / Gestisci</button>
+                    <div class="mt-3.5 grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        ${state.patients.map(p => `<button type="button" onclick="selectPrivatePatient('${escapeAttr(p)}')" class="${p === ap ? 'pc-btn' : 'pc-soft'} px-2 py-2.5 rounded-xl text-sm font-bold truncate cursor-pointer transition-colors">${escapeHTML(p)}</button>`).join('')}
+                    </div>
+                    <div class="mt-2 flex justify-end">
+                        <button type="button" onclick="openPatientsModal()" class="px-3 py-2 rounded-xl pc-soft text-xs font-bold cursor-pointer">+ Nuovo / Gestisci</button>
                     </div>
                     <div class="flex items-center justify-between gap-3 my-4">
                         <button type="button" onclick="updatePrivatePatientCount(-1)" aria-label="Riduci" class="w-11 h-11 ${BTN_MINUS}"><i data-lucide="minus" class="w-5 h-5"></i></button>
@@ -2800,7 +2841,34 @@
                     </div>
                 </div>`;
             }
+            const removed = state.cashPatients.filter(x => x.deleted);
+            html += `
+                <div class="pt-3 border-t border-slate-100">
+                    <button type="button" onclick="document.getElementById('cash-archive-list').classList.toggle('hidden')"
+                        class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-bold text-slate-700 cursor-pointer">
+                        <span>Archivio</span><span class="text-xs font-semibold text-slate-500">${removed.length} ${removed.length === 1 ? 'paziente' : 'pazienti'} rimossi</span>
+                    </button>
+                    <div id="cash-archive-list" class="hidden mt-2 space-y-1.5">
+                        ${removed.map(x => `
+                            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white">
+                                <span class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(x.name)}</span>
+                                <button type="button" onclick="restoreCashPatient('${escapeAttr(x.id)}')" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer shrink-0">Riaggiungi</button>
+                            </div>`).join('') || '<p class="text-xs text-slate-500 px-1">Nessun paziente archiviato.</p>'}
+                    </div>
+                </div>`;
             document.getElementById('cash-patients-body').innerHTML = html;
+        }
+
+        function restoreCashPatient(id) {
+            const p = cashById(id);
+            if (!p) return;
+            p.deleted = false;
+            state.selectedCashPatient = p.id;
+            persistChanges({ syncCloud: false });
+            renderCashModal();
+            renderWorkView();
+            renderPayments();
+            showToast(`Riaggiunto: ${p.name}`);
         }
 
         function onCashEditSelect(id) { cashEditId = id; renderCashModal(); }
