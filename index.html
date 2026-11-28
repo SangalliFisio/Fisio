@@ -608,14 +608,16 @@
                     <input type="number" id="quick-pay-amount" oninput="onQuickAmountInput()" step="0.01" min="0.01" required
                         class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-base font-bold rounded-xl p-2.5 focus:ring-teal-500 focus:border-teal-500">
                 </div>
-                <label class="inline-flex items-center gap-2 mt-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-700 select-none">
-                    <input type="checkbox" id="quick-pay-bollo" onchange="toggleQuickBollo(this.checked)" class="w-3.5 h-3.5 accent-teal-600">
-                    <span>Marca da bollo (+2 €)</span>
-                </label>
-                <label class="inline-flex items-center gap-2 mt-2 ml-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-700 select-none">
-                    <input type="checkbox" id="quick-pay-rivalsa" onchange="toggleQuickRivalsa(this.checked)" class="w-3.5 h-3.5 accent-teal-600">
-                    <span>Rivalsa INPS (+4%)</span>
-                </label>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                    <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-700 select-none">
+                        <input type="checkbox" id="quick-pay-bollo" onchange="toggleQuickBollo(this.checked)" class="w-3.5 h-3.5 accent-teal-600">
+                        <span>Marca da bollo</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-700 select-none">
+                        <input type="checkbox" id="quick-pay-rivalsa" onchange="toggleQuickRivalsa(this.checked)" class="w-3.5 h-3.5 accent-teal-600">
+                        <span>Rivalsa INPS</span>
+                    </label>
+                </div>
 
                 <div>
                     <label for="quick-pay-date" class="block text-xs font-semibold text-slate-600 mb-1">Data di Incasso</label>
@@ -2379,7 +2381,7 @@
             const box = (l, v) => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">${l}</span><span class="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">${v}</span></div>`;
             const catRows = visibleCats(ms).map(c => {
                 const b = ms.byCat[c.id] || { count: 0, euro: 0 };
-                return `<div class="flex items-center justify-between gap-2"><span class="font-semibold text-slate-700">${escapeHTML(c.name)} (${b.count} ${plural(c.unit, b.count)})</span><span class="font-bold text-slate-900 tabular-nums">${fc(b.euro)}</span></div>`;
+                return `<div class="flex items-center justify-between gap-2"><span class="font-semibold text-slate-700">${escapeHTML(c.name)}${c.mode === 'amount' ? '' : ' (' + b.count + ' ' + plural(c.unit, b.count) + ')'}</span><span class="font-bold text-slate-900 tabular-nums">${fc(b.euro)}</span></div>`;
             }).join('');
             const showPatients = Object.keys(ms.privateByPatient).length > 0;
             document.getElementById('month-summary-content').innerHTML = `
@@ -2406,7 +2408,7 @@
                     <div>
                         <span class="text-xs font-semibold pc-mid block">Totale maturato mese</span>
                         <span class="text-2xl font-extrabold tabular-nums">${fc(b.euro)}</span>
-                        <span class="text-xs pc-mid block mt-0.5 tabular-nums">${accessi} ${plural(c.unit, accessi)}${subTxt ? ' (' + escapeHTML(subTxt) + ')' : ''}</span>
+                        <span class="text-xs pc-mid block mt-0.5 tabular-nums">${c.mode === 'amount' ? '' : accessi + ' ' + plural(c.unit, accessi) + (subTxt ? ' (' + escapeHTML(subTxt) + ')' : '')}</span>
                     </div>
                 </div>`;
             let list;
@@ -2421,7 +2423,7 @@
                     return `
                         <button type="button" onclick="selectDateFromModal('${d.date}')" class="w-full p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-between gap-2 text-left text-xs cursor-pointer">
                             <div class="min-w-0"><span class="font-semibold text-slate-800 block">${formatWeekdayDMY(d.date)}</span>${parts ? `<span class="text-[11px] text-slate-500">${escapeHTML(parts)}</span>` : ''}</div>
-                            <span class="font-bold text-slate-900 tabular-nums shrink-0">${nAcc} ${plural(c.unit, nAcc)} · ${fc(bb.euro)}</span>
+                            <span class="font-bold text-slate-900 tabular-nums shrink-0">${c.mode === 'amount' ? fc(bb.euro) : nAcc + ' ' + plural(c.unit, nAcc) + ' · ' + fc(bb.euro)}</span>
                         </button>`;
                 }).join('') : `<p class="text-xs text-slate-500">Nessuna prestazione questo mese.</p>`}</div>`;
             }
@@ -3559,6 +3561,44 @@
         }
 
         // ==========================================
+        // STUDIO 3R: dati 2026 gennaio-ottobre inseriti una sola volta (novembre e dicembre si inseriscono a mano)
+        // maturato = fatturato del mese (gia' con bollo) nell'ultima domenica; incasso = fatturato + rivalsa 4%, il 10 del mese dopo
+        // ==========================================
+        function seedStudio3R() {
+            const FLAG = 'fisioconto_seed_studio3r_2026_v1';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            let c = state.categories.find(x => x.mode === 'amount' && String(x.name).trim().toLowerCase() === 'studio 3r');
+            if (!c) {
+                c = { id: 'studio3r', name: 'Studio 3R', color: 'blue', icon: 'hospital', mode: 'amount', unit: 'fattura', deleted: false, subs: [] };
+                state.categories.push(c);
+            }
+            if (!state.rateHistory[c.id]) state.rateHistory[c.id] = [{ from: '0000-01-01', rate: 1 }];
+            const DATA = [754, 786, 1184, 792, 752, 696.8, 706, 556, 574, 412];
+            const p2 = n => String(n).padStart(2, '0');
+            DATA.forEach((fat, i) => {
+                const m = i + 1;
+                const last = new Date(2026, m, 0);              // ultimo giorno del mese
+                last.setDate(last.getDate() - last.getDay());   // domenica precedente (o la stessa)
+                const lastISO = `${last.getFullYear()}-${p2(last.getMonth() + 1)}-${p2(last.getDate())}`;
+                const rec = getDayRecord(lastISO);
+                if (!rec.counts[c.id]) rec.counts[c.id] = fat;
+                const pid = `seed-s3r-2026-${p2(m)}`;
+                if (!state.payments.some(x => x.id === pid)) {
+                    const riv = Math.round(fat * 0.04 * 100) / 100;
+                    state.payments.push({
+                        id: pid, cat: c.id, category: c.name,
+                        amount: Math.round((fat + riv) * 100) / 100,
+                        date: `2026-${p2(m + 1)}-10`,
+                        note: `Studio 3R ${getMonthNameIT(p2(m)).toLowerCase()} 2026 (con rivalsa)`,
+                        forMonth: `2026-${p2(m)}`
+                    });
+                }
+            });
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
+        // ==========================================
         // INIZIALIZZAZIONE
         // ==========================================
         // ==========================================
@@ -3633,6 +3673,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             loadState();
+            seedStudio3R();
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
             populateYearFilter();
