@@ -3505,27 +3505,29 @@
         // (ogni finestra aperta aggiunge un passo alla cronologia; il tasto indietro toglie quel passo)
         // ==========================================
         (function initBackButton() {
+            // ogni finestra aperta = un passo nella cronologia; il tasto indietro toglie un passo
             const openModals = () => Array.from(document.querySelectorAll('.fixed.inset-0:not(.hidden)'));
-            let wasOpen = false, skipPop = false;
+            let count = 0, skipPops = 0;
 
             new MutationObserver(() => {
-                const open = openModals().length > 0;
-                if (open && !wasOpen) {
-                    wasOpen = true;
-                    if (!(history.state && history.state.fisioModal)) history.pushState({ fisioModal: true }, '');
-                } else if (!open && wasOpen) {
-                    wasOpen = false;
-                    // chiusa con i pulsanti dell'app: togliamo il passo aggiunto, senza richiudere nulla
-                    if (history.state && history.state.fisioModal) { skipPop = true; history.back(); }
+                const now = openModals().length;
+                if (now > count) {
+                    for (let i = count; i < now; i++) history.pushState({ fisioModal: true }, '');
+                } else if (now < count) {
+                    // chiuse con i pulsanti dell'app: togliamo i passi corrispondenti, senza chiudere altro
+                    const n = count - now;
+                    skipPops += n;
+                    history.go(-n); // una sola chiamata: piu' chiamate ravvicinate possono andare perse
                 }
+                count = now;
             }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 
             window.addEventListener('popstate', () => {
-                if (skipPop) { skipPop = false; return; }
+                if (skipPops > 0) { skipPops--; return; }
                 const top = openModals().pop();
-                if (!top) return; // nessuna finestra: il tasto indietro esce dall'app
+                if (!top) return; // nessuna finestra aperta: il tasto indietro esce dall'app
                 if (top.id && typeof closeModal === 'function') closeModal(top.id); else top.classList.add('hidden');
-                if (openModals().length > 0) history.pushState({ fisioModal: true }, ''); // ne restano altre aperte
+                count = openModals().length; // il passo e' gia' stato tolto dal tasto indietro
             });
         })();
 
