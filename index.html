@@ -210,7 +210,7 @@
 
             <!-- Riepilogo Incassi (stesso stile del riepilogo mensile) -->
             <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-                <div>
+                <div id="kpi-collected-block">
                     <span class="text-xs font-medium text-slate-500">Totale incassato</span>
                     <div class="flex flex-wrap items-center justify-between gap-2 mt-0.5">
                         <div id="kpi-total-collected" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0,00 €</div>
@@ -3398,6 +3398,8 @@
 
         // regime forfettario 15% + INPS 26,07% sul 78% del fatturato: ~32% di prelievo, quindi netto ~68%
         const NET_RATE = 0.68;
+        // netto stimato: fino al 2025 (aliquota 5%) incassato x 0,76; dal 2026 regime forfettario (incassato x 0,68)
+        const netRateFor = year => (Number(year) <= 2025 ? 0.76 : NET_RATE);
         function renderPayments() {
             populateYearFilter();
             syncPaymentsBar();
@@ -3408,7 +3410,9 @@
             document.getElementById('kpi-total-collected').textContent = fc(totalCollected);
             // stima tasse e netto a cifra piena (stessa formula del foglio: netto = incassato x 0,68)
             const whole = v => Math.round(v).toLocaleString('it-IT') + ' €';
-            const netEst = Math.round(totalCollected * NET_RATE);
+            const netEst = Math.round(list.reduce((a, p) => a + (Number(p.amount) || 0) * netRateFor(String(p.date || '').slice(0, 4)), 0));
+            // box Totale incassato nascosto se 0,00 €
+            document.getElementById('kpi-collected-block').classList.toggle('hidden', Math.round(totalCollected * 100) === 0);
             document.getElementById('kpi-tax').textContent = whole(Math.round(totalCollected) - netEst);
             document.getElementById('kpi-net').textContent = whole(netEst);
 
@@ -3525,10 +3529,10 @@
             const monthCard = document.getElementById('month-summary-card');
             if (monthCard) {
                 monthCard.innerHTML = `
-                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    ${ms.totalEuro > 0 ? `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
                         <span class="text-xs font-medium text-slate-500">Totale maturato nel mese</span>
                         <span class="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">${fc(ms.totalEuro)}</span>
-                    </div>
+                    </div>` : ''}
 
                     <div class="mt-3 space-y-2 text-xs">${rows}</div>`;
             }
@@ -3684,6 +3688,47 @@
             persistChanges({ syncCloud: false });
         }
 
+        // storico 2025 (fogli Casa Serena e Studio 3R): maturato all'ultima domenica, incasso il 10 del mese dopo
+        function seedHistory2025() {
+            const FLAG = 'fisioconto_hist_2025_v1';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            const STUDIO = [1011.60, 1197.20, 1075.60, 858.80, 574.80, 490.00, 623.60, 705.20, 656.00, 742.00, 1192.00, 840.00]; // con bollo
+            const ADI = [18, 21, 17, 16, 26, 24, 33, 24, 27, 20, 20, 16];
+            const RSA = [20, 20, 19, 22, 20, 19, 15, 15, 15, 15, 15, 27];
+            const RATE_DOM = 26, BOLLO = 2;
+            const p2 = n => String(n).padStart(2, '0');
+            const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+            const studio = state.categories.find(x => x.mode === 'amount' && String(x.name).trim().toLowerCase() === 'studio 3r');
+            const dom = state.categories.find(x => x.id === 'domiciliari');
+            STUDIO.forEach((fat, i) => {
+                const m = i + 1;
+                const last = new Date(2025, m, 0); last.setDate(last.getDate() - last.getDay());
+                if (studio) {
+                    const rec = getDayRecord(iso(last));
+                    if (!rec.counts[studio.id]) rec.counts[studio.id] = fat;
+                    const pid = `hist25-s3r-${p2(m)}`;
+                    if (!state.payments.some(x => x.id === pid)) state.payments.push({
+                        id: pid, cat: studio.id, category: studio.name,
+                        amount: Math.round((fat + fat * 0.04) * 100) / 100,
+                        date: iso(new Date(2025, m, 10)), note: `Studio 3R ${getMonthNameIT(p2(m)).toLowerCase()} 2025 (con rivalsa)`, forMonth: `2025-${p2(m)}`
+                    });
+                }
+                if (dom) {
+                    const rec = getDayRecord(iso(last));
+                    if (ADI[i] > 0 && !rec.counts['domiciliari:adi']) rec.counts['domiciliari:adi'] = ADI[i];
+                    if (RSA[i] > 0 && !rec.counts['domiciliari:rsa']) rec.counts['domiciliari:rsa'] = RSA[i];
+                    const pid = `hist25-dom-${p2(m)}`;
+                    if (!state.payments.some(x => x.id === pid)) state.payments.push({
+                        id: pid, cat: dom.id, category: dom.name,
+                        amount: Math.round(((ADI[i] + RSA[i]) * RATE_DOM + BOLLO) * 100) / 100,
+                        date: iso(new Date(2025, m, 10)), note: `Casa Serena ${getMonthNameIT(p2(m)).toLowerCase()} 2025`, forMonth: `2025-${p2(m)}`
+                    });
+                }
+            });
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
         // correzione una tantum: novembre e dicembre 2026 tornano a 0 (si tolgono i valori inseriti in precedenza)
         function fixStudio3RNovDec() {
             const FLAG = 'fisioconto_seed_studio3r_2026_v3';
@@ -3777,6 +3822,7 @@
             loadState();
             seedStudio3R();
             fixStudio3RNovDec();
+            seedHistory2025();
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
             populateYearFilter();
