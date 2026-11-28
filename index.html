@@ -915,6 +915,7 @@
                 }));
             } catch (e) {
                 console.error('Errore scrittura snapshot in localStorage:', e);
+                showToast('ATTENZIONE: dati non salvati sul telefono! Fai un backup subito');
             }
         }
 
@@ -937,6 +938,7 @@
                 }));
             } catch (e) {
                 console.error('Errore salvataggio locale:', e);
+                showToast('ATTENZIONE: salvataggio non riuscito! Fai un backup subito');
             }
 
             if (!options.syncCloud) return;
