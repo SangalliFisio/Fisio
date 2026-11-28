@@ -653,6 +653,10 @@
                     <input type="number" id="quick-pay-amount" step="0.01" min="0.01" required
                         class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-base font-bold rounded-xl p-2.5 focus:ring-teal-500 focus:border-teal-500">
                 </div>
+                <label class="inline-flex items-center gap-2 mt-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-700 select-none">
+                    <input type="checkbox" id="quick-pay-bollo" onchange="toggleQuickBollo(this.checked)" class="w-3.5 h-3.5 accent-teal-600">
+                    <span>Marca da bollo (+2 €)</span>
+                </label>
 
                 <div>
                     <label for="quick-pay-date" class="block text-xs font-semibold text-slate-600 mb-1">Data di Incasso</label>
@@ -2410,7 +2414,17 @@
             lucide.createIcons();
         }
 
+        // marca da bollo: aggiunge (o toglie) 2 € all'importo indicato
+        function toggleQuickBollo(on) {
+            const el = document.getElementById('quick-pay-amount');
+            const base = parseFloat(el.value) || 0;
+            const next = Math.max(0, Math.round((base + (on ? 2 : -2)) * 100) / 100);
+            el.value = next > 0 ? next.toFixed(2) : '';
+        }
+
         function onQuickPaySourceChange() {
+            const bolloEl = document.getElementById('quick-pay-bollo');
+            if (bolloEl) bolloEl.checked = false;
             const v = document.getElementById('quick-pay-source').value;
             const prefix = payMonthPrefix || state.selectedDate.slice(0, 7);
             const ms = getMonthStats(prefix);
