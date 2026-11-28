@@ -1437,6 +1437,9 @@
             showToast(`Riaggiunto: ${name}`);
         }
 
+        const sortedNames = arr => [...arr].sort((a, b) => String(a).localeCompare(String(b), 'it'));
+        const sortCashList = arr => [...arr].sort((a, b) => String(a.name).localeCompare(String(b.name), 'it'));
+
         let patientEditName = null;
 
         function renderPatientsModal() {
@@ -1456,7 +1459,7 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1" for="edit-patient-select">Modifica paziente</label>
                         <select id="edit-patient-select" onchange="onPatientEditSelect(this.value)" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-xl p-2.5 cursor-pointer">
-                            ${list.map(n => `<option value="${escapeAttr(n)}" ${n === patientEditName ? 'selected' : ''}>${escapeHTML(n)}</option>`).join('')}
+                            ${sortedNames(list).map(n => `<option value="${escapeAttr(n)}" ${n === patientEditName ? 'selected' : ''}>${escapeHTML(n)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
@@ -1469,7 +1472,7 @@
                     </div>
                 </div>`;
             }
-            const names = (state.patientsArchive || []).filter(n => !list.includes(n));
+            const names = sortedNames((state.patientsArchive || []).filter(n => !list.includes(n)));
             html += `
                 <div class="pt-3 border-t border-slate-100">
                     <button type="button" onclick="document.getElementById('patients-archive-list').classList.toggle('hidden')"
@@ -2113,7 +2116,7 @@
 
         function renderCashCard(c, rec) {
             const cs = getCashDayStats(state.selectedDate);
-            const list = activeCash();
+            const list = sortCashList(activeCash());
             if (!list.some(p => p.id === state.selectedCashPatient)) state.selectedCashPatient = list[0] ? list[0].id : '';
             const ap = cashById(state.selectedCashPatient);
             const apCount = ap ? (Number((rec.cash || {})[ap.id]) || 0) : 0;
@@ -2238,7 +2241,7 @@
                     || `<span class="text-xs text-slate-400">Nessun paziente</span>`;
                 body = `
                     <div class="mt-3.5 grid grid-cols-3 sm:grid-cols-4 gap-2">
-                        ${state.patients.map(p => `<button type="button" onclick="selectPrivatePatient('${escapeAttr(p)}')" class="${p === ap ? 'pc-btn' : 'pc-soft'} px-2 py-2.5 rounded-xl text-sm font-bold truncate cursor-pointer transition-colors">${escapeHTML(p)}</button>`).join('')}
+                        ${sortedNames(state.patients).map(p => `<button type="button" onclick="selectPrivatePatient('${escapeAttr(p)}')" class="${p === ap ? 'pc-btn' : 'pc-soft'} px-2 py-2.5 rounded-xl text-sm font-bold truncate cursor-pointer transition-colors">${escapeHTML(p)}</button>`).join('')}
                     </div>
                     <div class="mt-2 flex justify-end">
                         <button type="button" onclick="openPatientsModal()" class="px-3 py-2 rounded-xl pc-soft text-xs font-bold cursor-pointer">+ Nuovo / Gestisci</button>
@@ -2930,7 +2933,7 @@
         const CASH_INP = 'bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-xl p-2.5 focus:ring-indigo-500 focus:border-indigo-500';
 
         function openCashPatientsModal() {
-            const list = activeCash();
+            const list = sortCashList(activeCash());
             cashEditId = (cashById(state.selectedCashPatient) && !cashById(state.selectedCashPatient).deleted) ? state.selectedCashPatient : (list[0] ? list[0].id : null);
             renderCashModal();
             document.getElementById('cash-patients-modal').classList.remove('hidden');
@@ -2938,7 +2941,7 @@
         }
 
         function renderCashModal() {
-            const list = activeCash();
+            const list = sortCashList(activeCash());
             const p = cashEditId ? cashById(cashEditId) : null;
             const today = getTodayISO();
             let html = `
@@ -2981,7 +2984,7 @@
                     </div>
                 </div>`;
             }
-            const removed = state.cashPatients.filter(x => x.deleted);
+            const removed = sortCashList(state.cashPatients.filter(x => x.deleted));
             html += `
                 <div class="pt-3 border-t border-slate-100">
                     <button type="button" onclick="document.getElementById('cash-archive-list').classList.toggle('hidden')"
@@ -3077,7 +3080,7 @@
             const p = cashById(cashEditId);
             if (!p || !confirm(`Rimuovere "${p.name}" dal menù?\n\nSedute, totali e tariffe già registrati restano invariati.`)) return;
             p.deleted = true;
-            const list = activeCash();
+            const list = sortCashList(activeCash());
             if (state.selectedCashPatient === p.id) state.selectedCashPatient = list[0] ? list[0].id : '';
             persistChanges();
             closeModal('cash-patients-modal');
@@ -3262,7 +3265,7 @@
         function openCashPayModal(patientId, fromDetail, payId) {
             cashPayWorkDate = null;
             const pay = payId ? state.cashPayments.find(x => x.id === payId) : null;
-            const list = activeCash();
+            const list = sortCashList(activeCash());
             const pid = pay ? pay.patientId : (patientId || state.selectedCashPatient || (list[0] && list[0].id) || '');
             const opts = state.cashPatients.filter(x => !x.deleted || x.id === pid);
             if (!opts.length) { showToast('Aggiungi prima un paziente cash'); return; }
@@ -3555,7 +3558,10 @@
                 for (let i = 0; i < 7; i++) {
                     const iso = isoAdd(start, i);
                     const ds = state.dailyLogs[iso] ? getDayStats(iso) : { byCat: {}, totalEuro: 0 };
-                    slots.push({ label: DOW_IT[i], sub: iso.slice(8), full: formatDateExtendedIT(iso), byCat: ds.byCat, total: ds.totalEuro });
+                    // nella settimana non mostro le categorie a importo mensile (es. Studio 3R)
+                    const byCat = {}; let total = 0;
+                    Object.entries(ds.byCat).forEach(([id, b]) => { const c = catById(id); if (c && c.mode === 'amount') return; byCat[id] = b; total += b.euro; });
+                    slots.push({ label: DOW_IT[i], sub: iso.slice(8), full: formatDateExtendedIT(iso), byCat, total });
                 }
                 title = `${formatDateShortIT(start)} – ${formatDateShortIT(isoAdd(start, 6))}`;
             } else {
@@ -3643,7 +3649,7 @@
         // maturato = fatturato del mese (gia' con bollo) nell'ultima domenica; incasso = fatturato + rivalsa 4%, il 10 del mese dopo
         // ==========================================
         function seedStudio3R() {
-            const FLAG = 'fisioconto_seed_studio3r_2026_v1';
+            const FLAG = 'fisioconto_seed_studio3r_2026_v2';
             try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
             let c = state.categories.find(x => x.mode === 'amount' && String(x.name).trim().toLowerCase() === 'studio 3r');
             if (!c) {
@@ -3651,27 +3657,45 @@
                 state.categories.push(c);
             }
             if (!state.rateHistory[c.id]) state.rateHistory[c.id] = [{ from: '0000-01-01', rate: 1 }];
-            const DATA = [754, 786, 1184, 792, 752, 696.8, 706, 556, 574, 412];
+            if (!(c.hideIn || []).includes('work')) c.hideIn = (c.hideIn || []).concat(['work']);
+            // fatturato 2026 (con marca da bollo): gennaio-dicembre
+            const DATA = [754, 786, 1184, 792, 752, 696.8, 706, 556, 574, 412, 0, 0]; // novembre e dicembre: 0 finche' non si conoscono
             const p2 = n => String(n).padStart(2, '0');
+            const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
             DATA.forEach((fat, i) => {
                 const m = i + 1;
                 const last = new Date(2026, m, 0);              // ultimo giorno del mese
                 last.setDate(last.getDate() - last.getDay());   // domenica precedente (o la stessa)
-                const lastISO = `${last.getFullYear()}-${p2(last.getMonth() + 1)}-${p2(last.getDate())}`;
-                const rec = getDayRecord(lastISO);
-                if (!rec.counts[c.id]) rec.counts[c.id] = fat;
+                const rec = getDayRecord(iso(last));
+                if (fat > 0 && !rec.counts[c.id]) rec.counts[c.id] = fat;
                 const pid = `seed-s3r-2026-${p2(m)}`;
-                if (!state.payments.some(x => x.id === pid)) {
+                if (fat > 0 && !state.payments.some(x => x.id === pid)) {
                     const riv = Math.round(fat * 0.04 * 100) / 100;
                     state.payments.push({
                         id: pid, cat: c.id, category: c.name,
                         amount: Math.round((fat + riv) * 100) / 100,
-                        date: `2026-${p2(m + 1)}-10`,
+                        date: iso(new Date(2026, m, 10)),          // il 10 del mese successivo
                         note: `Studio 3R ${getMonthNameIT(p2(m)).toLowerCase()} 2026 (con rivalsa)`,
                         forMonth: `2026-${p2(m)}`
                     });
                 }
             });
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
+        // correzione una tantum: novembre e dicembre 2026 tornano a 0 (si tolgono i valori inseriti in precedenza)
+        function fixStudio3RNovDec() {
+            const FLAG = 'fisioconto_seed_studio3r_2026_v3';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            const c = state.categories.find(x => x.mode === 'amount' && String(x.name).trim().toLowerCase() === 'studio 3r');
+            if (c) {
+                [['2026-11-29', 252.4, 'seed-s3r-2026-11'], ['2026-12-27', 2, 'seed-s3r-2026-12']].forEach(([day, val, pid]) => {
+                    const rec = state.dailyLogs[day];
+                    if (rec && rec.counts && Number(rec.counts[c.id]) === val) delete rec.counts[c.id];
+                    state.payments = state.payments.filter(p => p.id !== pid);
+                });
+            }
             try { localStorage.setItem(FLAG, '1'); } catch (e) {}
             persistChanges({ syncCloud: false });
         }
@@ -3752,6 +3776,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             loadState();
             seedStudio3R();
+            fixStudio3RNovDec();
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
             populateYearFilter();
