@@ -152,14 +152,6 @@
             </div>
             <div id="month-picker" data-noswipe class="hidden bg-white border border-slate-200 rounded-2xl shadow-xl p-3" style="position:absolute;z-index:30;top:calc(100% + .5rem);left:50%;transform:translateX(-50%);width:min(20rem,calc(100% - 1rem))"></div>
         </div>
-        <!-- Barra mese del report: fa parte dell'intestazione -->
-        <div id="report-bar" class="hidden flex items-center justify-center max-w-5xl mx-auto px-4" style="height:var(--bar-h,4.25rem)">
-            <div class="flex items-center justify-center gap-3">
-                <button type="button" onclick="changeSelectedMonth(-1)" title="Mese precedente" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-                <h2 id="report-month-label" class="text-base sm:text-lg font-extrabold text-slate-900 min-w-[150px] text-center tabular-nums"></h2>
-                <button type="button" onclick="changeSelectedMonth(1)" title="Mese successivo" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
-            </div>
-        </div>
     </header>
 
     <!-- ========================================== -->
@@ -1656,7 +1648,7 @@
             const monthSelect = document.getElementById('filter-month');
             if (monthSelect) {
                 monthSelect.value = monthCode;
-                renderPayments();
+                onPeriodChanged();
             }
         }
 
@@ -2298,7 +2290,9 @@
             const ds = getDayStats(state.selectedDate);
             const rec = getDayRecord(state.selectedDate);
             const cont = document.getElementById('services-container');
-            if (cont) {
+            if (cont && state.selectedDate < '2026-01-01') {
+                cont.innerHTML = `<p class="col-span-full text-center text-sm text-slate-500 py-8">Lavoro giornaliero attivo dal 2026. Gli anni precedenti sono nel Report e negli Incassi.</p>`;
+            } else if (cont) {
                 cont.innerHTML = state.categories.filter(c => !c.deleted && c.mode !== 'amount' && !hiddenIn(c, 'work')).map(c => renderCategoryCard(c, ds, rec)).join('')
                     || `<p class="col-span-full text-center text-sm text-slate-500 py-6">Nessuna categoria attiva: creane una dalle impostazioni.</p>`;
             }
@@ -2334,7 +2328,7 @@
         }
 
         function openMonthDetailModal() {
-            const prefix = state.selectedDate.slice(0, 7);
+            const prefix = reportPrefix();
             const ms = getMonthStats(prefix);
             document.getElementById('month-detail-subtitle').textContent =
                 `${getMonthLabelIT(prefix)} · ${fc(ms.totalEuro)}`;
@@ -2382,7 +2376,7 @@
         }
 
         function openMonthSummaryModal() {
-            const prefix = state.selectedDate.slice(0, 7);
+            const prefix = reportPrefix();
             const ms = getMonthStats(prefix);
             const wk = monthWorkStats(ms);
             const avg = wk.avg;
@@ -2404,7 +2398,7 @@
         function openCategoryDetailModal(id) {
             const c = catById(id);
             if (!c) return;
-            const prefix = state.selectedDate.slice(0, 7);
+            const prefix = reportPrefix();
             const ms = getMonthStats(prefix);
             const b = ms.byCat[id] || { count: 0, euro: 0, subs: {} };
             document.getElementById('category-detail-title').textContent = c.name;
@@ -2443,7 +2437,7 @@
         }
 
         function openPatientDetailModal(name) {
-            const prefix = state.selectedDate.slice(0, 7);
+            const prefix = reportPrefix();
             const sessions = getPatientTreatmentDates(prefix, name);
             const totalCount = sessions.reduce((a, s) => a + s.count, 0);
             const totalEuro = sessions.reduce((a, s) => a + s.amount, 0);
@@ -3369,7 +3363,7 @@
                 mEl.value = String(dt.getMonth() + 1).padStart(2, '0');
             }
             yEl.value = String(y);
-            renderPayments();
+            onPeriodChanged();
         }
         // menù mesi: "Tutti i mesi" + tabella 4 righe x 3 colonne
         const MONTH_SHORT = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
@@ -3392,7 +3386,7 @@
             populateYearFilter();
             document.getElementById('filter-month').value = code;
             toggleMonthPicker(false);
-            renderPayments();
+            onPeriodChanged();
         }
         document.addEventListener('click', e => { if (!e.target.closest('#payments-bar')) toggleMonthPicker(false); });
 
@@ -3491,8 +3485,11 @@
                 document.getElementById('tab-' + k).className = k === tab ? on : off;
             });
             document.getElementById('date-bar').classList.toggle('hidden', tab !== 'work');
-            document.getElementById('report-bar').classList.toggle('hidden', tab !== 'report');
-            document.getElementById('payments-bar').classList.toggle('hidden', tab !== 'payments');
+            document.getElementById('payments-bar').classList.toggle('hidden', tab !== 'payments' && tab !== 'report');
+            if (tab === 'report') {
+                document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
+                document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
+            }
             toggleMonthPicker(false);
             if (tab === 'payments') { populateYearFilter(); renderPayments(); }
             else renderWorkView();
@@ -3500,7 +3497,7 @@
         }
 
         function renderMonthSummary() {
-            const prefix = state.selectedDate.slice(0, 7);
+            const prefix = reportPrefix();
             const ms = getMonthStats(prefix);
             const monthLabel = document.getElementById('report-month-label');
             if (monthLabel) monthLabel.textContent = getMonthLabelIT(prefix);
@@ -3537,8 +3534,20 @@
             }
         }
 
+        // periodo del report: mese scelto, oppure l'anno intero con "Tutti i mesi" (stesso selettore degli incassi)
+        function reportPrefix() {
+            const y = document.getElementById('filter-year').value || state.selectedDate.slice(0, 4);
+            const m = document.getElementById('filter-month').value || state.selectedDate.slice(5, 7);
+            return m === 'all' ? y : `${y}-${m}`;
+        }
+        function onPeriodChanged() {
+            const rv = document.getElementById('view-report');
+            if (rv && !rv.classList.contains('hidden')) renderReport(); else renderPayments();
+        }
+
         function renderReport() {
             if (document.getElementById('view-report').classList.contains('hidden')) return;
+            syncPaymentsBar();
             renderMonthSummary();
             renderChart();
             lucide.createIcons();
@@ -3632,8 +3641,7 @@
                 </div>
                 <div class="text-center text-xs text-slate-500 mt-1">Totale periodo <b class="text-slate-900 tabular-nums">${fc(periodTotal)}</b></div>
                 <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto mt-2 text-slate-600" role="img" aria-label="Grafico del maturato per categoria">${g}</svg>
-                <div class="mt-2 flex flex-nowrap justify-center gap-3 overflow-x-auto">${legend}</div>
-                <div class="mt-3 text-xs text-center text-slate-500 min-h-[3rem]">${detail}</div>`;
+                                <div class="mt-3 text-xs text-center text-slate-500 min-h-[3rem]">${detail}</div>`;
         }
 
         function chartGoToday() { chartAnchor = getTodayISO(); chartSel = null; renderChart(); lucide.createIcons(); }
@@ -4021,6 +4029,20 @@
             persistChanges({ syncCloud: false });
         }
 
+        // incassi storici Privati Cash (solo incassi, nessuna seduta): paziente archiviato, un incasso per anno il 31/12
+        function seedHistoryCashTotals() {
+            const FLAG = 'fisioconto_hist_cash_totali_v1';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            const PID = 'storico-cash';
+            if (!state.cashPatients.some(x => x.id === PID)) state.cashPatients.push({ id: PID, name: 'Storico Privati Cash', deleted: true, rates: [{ from: '0000-01-01', rate: 0 }] });
+            [[2021, 330], [2022, 1275], [2023, 815], [2024, 1720], [2025, 2620]].forEach(([y, amt]) => {
+                const pid = `hist-cash-${y}`;
+                if (!state.cashPayments.some(x => x.id === pid)) state.cashPayments.push({ id: pid, patientId: PID, amount: amt, date: `${y}-12-31`, note: `Privati cash ${y} (storico)` });
+            });
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
         // correzione una tantum: novembre e dicembre 2026 tornano a 0 (si tolgono i valori inseriti in precedenza)
         function fixStudio3RNovDec() {
             const FLAG = 'fisioconto_seed_studio3r_2026_v3';
@@ -4122,6 +4144,7 @@
             seedPrivati2023();
             seedHistory2022();
             seedHistory2021();
+            seedHistoryCashTotals();
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
             populateYearFilter();
