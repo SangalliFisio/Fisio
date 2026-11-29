@@ -2411,10 +2411,10 @@
             lucide.createIcons();
         }
 
-        function openCategoryDetailModal(id) {
+        function openCategoryDetailModal(id, monthPrefix) {
             const c = catById(id);
             if (!c) return;
-            const prefix = reportPrefix();
+            const prefix = monthPrefix || reportPrefix();
             const ms = getMonthStats(prefix);
             const b = ms.byCat[id] || { count: 0, euro: 0, subs: {} };
             document.getElementById('category-detail-title').textContent = c.name;
@@ -2434,7 +2434,7 @@
                 </div>`;
             let list;
             if (c.mode === 'patients') {
-                list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Riepilogo pazienti del mese</h4><div class="space-y-2">${patientRowsHTML(ms, true)}</div>`;
+                list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Riepilogo pazienti</h4><div class="space-y-2">${patientRowsHTML(ms, true)}</div>`;
             } else {
                 if (prefix.length === 4) {
                     // Tutti i mesi: un riepilogo per mese, dal più recente
@@ -2444,7 +2444,7 @@
                         const bb = getMonthStats(`${prefix}-${mm}`).byCat[id];
                         if (!bb || (bb.count <= 0 && bb.euro <= 0)) continue;
                         const nAcc = countNoBonus(bb);
-                        const action = isStorico() ? 'disabled' : 'onclick="closeModal(\'category-detail-modal\'); selectPaymentMonth(\'' + mm + '\')"';
+                        const action = isStorico() ? 'disabled' : 'onclick="openCategoryDetailModal(\'' + id + '\', \'' + prefix + '-' + mm + '\')"';
                         months.push(`
                             <button type="button" ${action} class="w-full p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-default flex items-center justify-between gap-2 text-left text-xs cursor-pointer">
                                 <span class="font-semibold text-slate-800">${getMonthLabelIT(`${prefix}-${mm}`)}</span>
@@ -2455,7 +2455,8 @@
                 } else {
                     // mese scelto: le giornate, dalla più recente
                     const days = ms.daysBreakdown.filter(d => d.byCat[id]).slice().reverse();
-                    list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Dettaglio giornate del mese</h4><div class="space-y-1.5">${days.length ? days.map(d => {
+                    const backBtn = document.getElementById('filter-month').value === 'all' ? `<button type="button" onclick="openCategoryDetailModal('${id}')" class="mb-2 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">‹ Tutti i mesi</button>` : '';
+                    list = `${backBtn}<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Dettaglio giornate del mese</h4><div class="space-y-1.5">${days.length ? days.map(d => {
                         const bb = d.byCat[id];
                         const parts = Object.entries(bb.subs).filter(([k]) => k.includes(':') && !isBonusKey(k)).map(([k, v]) => `${keyLabel(k)}: ${v.count}`).join(' · ');
                         const nAcc = countNoBonus(bb);
@@ -2475,7 +2476,7 @@
 
         function openPatientDetailModal(name) {
             const prefix = reportPrefix();
-            const sessions = getPatientTreatmentDates(prefix, name);
+            const sessions = getPatientTreatmentDates(prefix, name).slice().reverse();
             const totalCount = sessions.reduce((a, s) => a + s.count, 0);
             const totalEuro = sessions.reduce((a, s) => a + s.amount, 0);
             const pc = (catById('privati') || {}).color || 'brown';
