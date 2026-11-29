@@ -573,7 +573,7 @@
                     Chiudi
                 </button>
                 <button id="patient-detail-pay-btn" type="button"
-                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">
+                    class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer">
                     Registra Incasso
                 </button>
             </div>
@@ -3250,7 +3250,7 @@
                     <button type="button" onclick="closeModal('info-modal'); openCashPayModal('${escapeAttr(id)}', true)" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer">Registra incasso</button>`);
                 return;
             }
-            const box = (l, val, cls) => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">${l}</span><span class="text-base font-extrabold ${cls || 'text-slate-900'} tabular-nums mt-0.5 block">${val}</span></div>`;
+            const box = (l, val, cls) => `<div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block whitespace-nowrap">${l}</span><span class="text-sm font-extrabold whitespace-nowrap ${cls || 'text-slate-900'} tabular-nums mt-0.5 block">${val}</span></div>`;
             const h4 = t => `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">${t}</h4>`;
             const alloc = cashUnpaidByDay()[id] || {};
             const days = v.days.slice().sort((x, y) => y.date.localeCompare(x.date)).map(d => {
@@ -3260,13 +3260,12 @@
                     <span class="font-semibold text-slate-800">${formatWeekdayDMY(d.date)}</span>
                     <span class="flex items-center gap-2 shrink-0">
                         <span class="font-bold text-slate-900 tabular-nums">${fc(d.euro)}</span>
-                        <button type="button" onclick="closeModal('info-modal'); openCashPayModal('${escapeAttr(id)}', true)" title="${paid ? 'Pagato' : 'Non pagato'}"
-                            class="w-7 h-7 rounded-lg border font-extrabold flex items-center justify-center cursor-pointer ${paid ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'bg-rose-50 border-rose-300 text-rose-600'}">${paid ? 'V' : 'X'}</button>
+                        <span title="${paid ? 'Pagato' : 'Non pagato'}" class="w-7 h-7 rounded-lg border font-extrabold flex items-center justify-center ${paid ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'bg-rose-50 border-rose-300 text-rose-600'}">${paid ? 'V' : 'X'}</span>
                     </span>
                 </div>`;
             }).join('') || `<p class="text-xs text-slate-500">Nessuna seduta.</p>`;
             const html = `
-                <div class="grid grid-cols-3 gap-2.5">${box('Maturato', fc(v.euro))}${box('Incassato', v.payLabel ? cashPaidHTML(v.payLabel) : fc(v.paid))}${box('Da incassare', fc(v.due), v.due > 0 ? 'text-rose-700' : 'text-slate-900')}</div>
+                <div class="grid grid-cols-3 gap-1.5">${box('Maturato', fc(v.euro))}${box('Incassato', v.payLabel ? cashPaidHTML(v.payLabel) : fc(v.paid))}${box('Da incassare', fc(v.due), v.due > 0 ? 'text-rose-700' : 'text-slate-900')}</div>
                 <button type="button" onclick="closeModal('info-modal'); openCashPayModal('${escapeAttr(id)}', true)" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer">Registra incasso</button>
                 <div>${h4('Sedute')}<div class="space-y-1.5">${days}</div></div>`;
             openInfoModal(v.name, `${period} · ${v.count} ${v.count === 1 ? 'seduta' : 'sedute'}`, html);
@@ -3512,7 +3511,7 @@
                         <button type="button" onclick="confirmDeletePayment('${escapeAttr(p.id)}')" title="Elimina incasso" class="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                 </div>`).join('') || `<p class="text-center py-8 text-slate-500 text-sm">Nessun incasso in questo periodo.</p>`;
-            openInfoModal(c ? c.name : 'Altro', `${period} · Totale ${fc(total)} · ${items.length} ${items.length === 1 ? 'incasso' : 'incassi'}`, html);
+            openInfoModal(c ? c.name : 'Altro', `${period} · Totale ${fc(total)}`, html);
         }
 
         function confirmDeletePayment(id) {
