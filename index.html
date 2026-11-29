@@ -107,7 +107,7 @@
                     <button id="tab-rapporto" type="button" onclick="switchTab('rapporto')"
                         class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
                         <i data-lucide="chart-column" class="w-4 h-4 hidden sm:block"></i>
-                        <span class="sm:hidden">Report</span><span class="hidden sm:inline">Report &amp; incassi</span>
+                        <span>Report &amp; incassi</span>
                     </button>
                 </nav>
             </div>
@@ -122,7 +122,7 @@
             <div class="flex flex-col items-center gap-1">
                 <div class="flex items-center justify-center gap-1.5 sm:gap-2">
                     <button type="button" onclick="changeSelectedDate(-1)" title="Giorno precedente" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-                    <input type="date" id="work-date-input" onchange="onDateInputChange(event)"
+                    <input type="date" id="work-date-input" min="2021-01-01" onchange="onDateInputChange(event)"
                         class="bg-slate-50 border border-slate-200 text-slate-900 text-sm font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 tabular-nums cursor-pointer">
                     <button type="button" onclick="changeSelectedDate(1)" title="Giorno successivo" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
                     <button type="button" onclick="goToToday()"
@@ -132,20 +132,24 @@
             </div>
         </div>
         <!-- Barra mese/anno degli incassi: fa parte dell'intestazione (come la barra del report) -->
-        <div id="payments-bar" class="hidden flex items-center justify-center max-w-5xl mx-auto px-4" style="height:var(--bar-h,4.25rem);position:relative">
-            <h1 class="sr-only">Registro Incassi</h1>
+        <div id="payments-bar" class="hidden flex items-center justify-between gap-2 max-w-5xl mx-auto px-4" style="height:var(--bar-h,4.25rem);position:relative">
+            <h1 class="sr-only">Report e incassi</h1>
             <input type="hidden" id="filter-year">
             <select id="filter-month" class="hidden" aria-hidden="true" tabindex="-1">
                 <option value="all">Tutti i mesi</option><option value="01">Gennaio</option><option value="02">Febbraio</option><option value="03">Marzo</option><option value="04">Aprile</option><option value="05">Maggio</option><option value="06">Giugno</option><option value="07">Luglio</option><option value="08">Agosto</option><option value="09">Settembre</option><option value="10">Ottobre</option><option value="11">Novembre</option><option value="12">Dicembre</option>
             </select>
-            <div class="flex items-center justify-center gap-1 sm:gap-3">
-                <button type="button" id="payments-all-btn" data-noswipe onclick="toggleMonthPicker()" title="Scegli il mese"
-                    class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-800 text-xs font-bold transition-colors cursor-pointer shrink-0"><span>Tutti i mesi</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
-                <button type="button" onclick="changePaymentsPeriod(-1)" title="Mese precedente" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-                <h2 id="payments-period-label" class="text-base sm:text-lg font-extrabold text-slate-900 text-center tabular-nums" style="min-width:7.5rem"></h2>
-                <button type="button" onclick="changePaymentsPeriod(1)" title="Mese successivo" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="changePeriodMonth(-1)" title="Mese precedente" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                <button type="button" id="payments-all-btn" data-noswipe onclick="toggleMonthPicker()" title="Scegli il mese" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-800 text-sm font-extrabold cursor-pointer shrink-0"><span id="period-month-label">Tutti i mesi</span><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+                <button type="button" onclick="changePeriodMonth(1)" title="Mese successivo" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
             </div>
-            <div id="month-picker" data-noswipe class="hidden bg-white border border-slate-200 rounded-2xl shadow-xl p-3" style="position:absolute;z-index:30;top:calc(100% + .5rem);left:50%;transform:translateX(-50%);width:min(20rem,calc(100% - 1rem))"></div>
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="changePeriodYear(-1)" title="Anno precedente" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                <button type="button" id="period-year-btn" data-noswipe onclick="toggleYearPicker()" title="Scegli l'anno" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-800 text-sm font-extrabold cursor-pointer shrink-0"><span id="period-year-label">2026</span><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+                <button type="button" onclick="changePeriodYear(1)" title="Anno successivo" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+            <div id="month-picker" data-noswipe class="hidden bg-white border border-slate-200 rounded-2xl shadow-xl p-3" style="position:absolute;z-index:30;top:calc(100% + .5rem);left:0;width:16rem"></div>
+            <div id="year-picker" data-noswipe class="hidden bg-white border border-slate-200 rounded-2xl shadow-xl p-3" style="position:absolute;z-index:30;top:calc(100% + .5rem);right:0;width:14rem"></div>
         </div>
     </header>
 
@@ -1239,16 +1243,14 @@
         function changeSelectedDate(deltaDays) {
             const [y, m, d] = state.selectedDate.split('-').map(Number);
             const dt = new Date(y, m - 1, d + deltaDays);
-            const ny = dt.getFullYear();
-            const nm = String(dt.getMonth() + 1).padStart(2, '0');
-            const nd = String(dt.getDate()).padStart(2, '0');
-            state.selectedDate = `${ny}-${nm}-${nd}`;
+            const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            state.selectedDate = clampDay(iso);
             renderWorkView();
         }
 
         function onDateInputChange(e) {
             if (e.target && e.target.value) {
-                state.selectedDate = e.target.value;
+                state.selectedDate = clampDay(e.target.value);
                 renderWorkView();
             }
         }
@@ -1270,7 +1272,7 @@
         }
 
         function selectDateFromModal(dateKey) {
-            state.selectedDate = dateKey;
+            state.selectedDate = clampDay(dateKey);
             closeModal('month-detail-modal');
             closeModal('category-detail-modal');
             closeModal('patient-detail-modal');
@@ -1621,6 +1623,7 @@
             const yearEl = document.getElementById('filter-year');
             if (!yearEl) return;
             if (!/^\d{4}$/.test(yearEl.value)) yearEl.value = state.selectedDate.slice(0, 4);
+            yearEl.value = String(clampYear(parseInt(yearEl.value, 10)));
         }
 
 
@@ -2275,7 +2278,7 @@
             if (cont && state.selectedDate < '2026-01-01') {
                 cont.innerHTML = `<p class="col-span-full text-center text-sm text-slate-500 py-8">Lavoro giornaliero attivo dal 2026. Gli anni precedenti sono nel Report e negli Incassi.</p>`;
             } else if (cont) {
-                cont.innerHTML = state.categories.filter(c => !c.deleted && c.mode !== 'amount' && !hiddenIn(c, 'work')).map(c => renderCategoryCard(c, ds, rec)).join('')
+                cont.innerHTML = state.categories.filter(c => !c.deleted && c.mode !== 'amount' && c.id !== 'coopprog' && !hiddenIn(c, 'work')).map(c => renderCategoryCard(c, ds, rec)).join('')
                     || `<p class="col-span-full text-center text-sm text-slate-500 py-6">Nessuna categoria attiva: creane una dalle impostazioni.</p>`;
             }
             renderReport();
@@ -3155,7 +3158,7 @@
             const c = catById('cash');
             const st = cashPeriodStats();
             const empty = st.count === 0 && st.paid === 0;
-            box.classList.toggle('hidden', !c || !!c.hidden || (!!c.deleted && empty));
+            box.classList.toggle('hidden', !c || hiddenIn(c, 'report') || (!!c.deleted && empty));
             const name = c ? c.name : 'Privati Cash';
             document.getElementById('cash-box-title').textContent = name;
             document.getElementById('cash-box-label').textContent = 'Totale ' + name;
@@ -3321,34 +3324,70 @@
 
         // ---- barra periodo incassi: frecce mese precedente/successivo + tasto "Tutti i mesi" ----
         function syncPaymentsBar() {
-            const label = document.getElementById('payments-period-label');
-            if (!label) return;
-            const year = document.getElementById('filter-year').value || state.selectedDate.slice(0, 4);
-            const month = document.getElementById('filter-month').value || 'all';
-            label.textContent = month === 'all' ? 'Anno ' + year : getMonthLabelIT(year + '-' + month);
-            const btn = document.getElementById('payments-all-btn');
-            if (btn) btn.className = 'inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 ' +
-                (month === 'all' ? 'border-teal-600 bg-teal-600 text-white' : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100');
-        }
-        // con un mese scelto le frecce cambiano mese (e anno); con "Tutti i mesi" cambiano anno
-        function changePaymentsPeriod(delta) {
-            const yEl = document.getElementById('filter-year'), mEl = document.getElementById('filter-month');
-            toggleMonthPicker(false);
             populateYearFilter();
-            let y = parseInt(yEl.value, 10);
-            const m = mEl.value || 'all';
-            if (m === 'all') {
-                y += delta;
-            } else {
-                const dt = new Date(y, parseInt(m, 10) - 1 + delta, 1);
-                y = dt.getFullYear();
-                mEl.value = String(dt.getMonth() + 1).padStart(2, '0');
-            }
+            const year = document.getElementById('filter-year').value;
+            const month = document.getElementById('filter-month').value || 'all';
+            const ml = document.getElementById('period-month-label');
+            if (ml) ml.textContent = month === 'all' ? 'Tutti i mesi' : getMonthNameIT(month);
+            const yl = document.getElementById('period-year-label');
+            if (yl) yl.textContent = year;
+            const btn = document.getElementById('payments-all-btn');
+            if (btn) btn.className = 'inline-flex items-center gap-1 px-3 py-2 rounded-xl border text-sm font-extrabold cursor-pointer shrink-0 ' +
+                (month === 'all' ? 'border-slate-300 bg-white text-slate-700' : 'border-teal-600 bg-teal-600 text-white');
+        }
+
+        // frecce del mese: passano anche da un anno all'altro, mai prima del 2021
+        function changePeriodMonth(delta) {
+            toggleMonthPicker(false); toggleYearPicker(false);
+            populateYearFilter();
+            const yEl = document.getElementById('filter-year'), mEl = document.getElementById('filter-month');
+            const y = parseInt(yEl.value, 10);
+            const m = mEl.value === 'all' ? parseInt(state.selectedDate.slice(5, 7), 10) : parseInt(mEl.value, 10);
+            const dt = new Date(y, m - 1 + delta, 1);
+            if (dt.getFullYear() < MIN_YEAR || dt.getFullYear() > MAX_YEAR) return;
+            yEl.value = String(dt.getFullYear());
+            mEl.value = String(dt.getMonth() + 1).padStart(2, '0');
+            onPeriodChanged();
+        }
+
+        function changePeriodYear(delta) {
+            toggleYearPicker(false);
+            populateYearFilter();
+            const yEl = document.getElementById('filter-year');
+            const y = clampYear(parseInt(yEl.value, 10) + delta);
+            if (String(y) === yEl.value) return;
             yEl.value = String(y);
             onPeriodChanged();
         }
+
+        function selectPaymentYear(y) {
+            document.getElementById('filter-year').value = String(clampYear(y));
+            toggleYearPicker(false);
+            onPeriodChanged();
+        }
+
+        function toggleYearPicker(force) {
+            const el = document.getElementById('year-picker');
+            if (!el) return;
+            const open = force !== undefined ? force : el.classList.contains('hidden');
+            el.classList.toggle('hidden', !open);
+            if (open) {
+                toggleMonthPicker(false);
+                const cur = document.getElementById('filter-year').value;
+                let html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem">';
+                for (let y = MIN_YEAR; y <= MAX_YEAR; y++) {
+                    html += `<button type="button" onclick="selectPaymentYear(${y})" class="py-2 rounded-xl text-sm font-bold cursor-pointer ${String(y) === cur ? 'bg-slate-900 text-white' : 'bg-slate-50 border border-slate-200 text-slate-800'}">${y}</button>`;
+                }
+                el.innerHTML = html + '</div>';
+            }
+        }
+        // con un mese scelto le frecce cambiano mese (e anno); con "Tutti i mesi" cambiano anno
         // menù mesi: "Tutti i mesi" + tabella 4 righe x 3 colonne
         const MONTH_SHORT = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+        const MIN_YEAR = 2021, MAX_YEAR = 2030;
+        const clampYear = y => Math.min(MAX_YEAR, Math.max(MIN_YEAR, y));
+        const clampDay = iso => (iso < MIN_YEAR + '-01-01' ? MIN_YEAR + '-01-01' : iso);
+
         function renderMonthPicker() {
             const cur = document.getElementById('filter-month').value || 'all';
             const on = 'bg-slate-900 text-white', off = 'bg-slate-50 border border-slate-200 text-slate-800';
@@ -3370,7 +3409,7 @@
             toggleMonthPicker(false);
             onPeriodChanged();
         }
-        document.addEventListener('click', e => { if (!e.target.closest('#payments-bar')) toggleMonthPicker(false); });
+        document.addEventListener('click', e => { if (!e.target.closest('#payments-bar')) { toggleMonthPicker(false); toggleYearPicker(false); } });
 
         // regime forfettario 15% + INPS 26,07% sul 78% del fatturato: ~32% di prelievo, quindi netto ~68%
         const NET_RATE = 0.68;
@@ -3458,7 +3497,7 @@
             });
             document.getElementById('date-bar').classList.toggle('hidden', key !== 'work');
             document.getElementById('payments-bar').classList.toggle('hidden', key !== 'rapporto');
-            toggleMonthPicker(false);
+            toggleMonthPicker(false); toggleYearPicker(false);
             if (key === 'rapporto') {
                 // il selettore mese/anno parte dalla data selezionata in Lavoro
                 document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
