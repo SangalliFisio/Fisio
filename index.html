@@ -2418,6 +2418,8 @@
             const ms = getMonthStats(prefix);
             const b = ms.byCat[id] || { count: 0, euro: 0, subs: {} };
             document.getElementById('category-detail-title').textContent = c.name;
+            document.getElementById('category-detail-icon-wrap').className = 'w-9 h-9 rounded-xl pc-ico flex items-center justify-center';
+            document.getElementById('category-detail-icon-wrap').innerHTML = `<i data-lucide="${catIconOf(c)}" class="w-5 h-5"></i>`;
             document.getElementById('category-detail-subtitle').textContent = getMonthLabelIT(prefix);
 
             const subTxt = Object.entries(b.subs).filter(([k]) => k.includes(':') && !isBonusKey(k)).map(([k, v]) => `${keyLabel(k)}: ${v.count}`).join(' · ');
@@ -2425,7 +2427,7 @@
             const top = `
                 <div class="pal-${c.color} pc-soft p-4 rounded-xl flex items-center justify-between gap-2">
                     <div>
-                        <span class="text-xs font-semibold pc-mid block">Totale maturato mese</span>
+                        <span class="text-xs font-semibold pc-mid block">${maturatoTitle(prefix)}</span>
                         <span class="text-2xl font-extrabold tabular-nums">${fc(b.euro)}</span>
                         <span class="text-xs pc-mid block mt-0.5 tabular-nums">${c.mode === 'amount' ? '' : accessi + ' ' + plural(c.unit, accessi) + (subTxt ? ' (' + escapeHTML(subTxt) + ')' : '')}</span>
                     </div>
@@ -3567,13 +3569,11 @@
             const monthCard = document.getElementById('month-summary-card');
             if (monthCard) {
                 monthCard.innerHTML = `
-                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <span class="text-xs font-medium text-slate-500">Totale maturato nel mese</span>
-                        <span class="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">${fc(ms.totalEuro)}</span>
+                    <div id="maturato-block">
+                        <span class="text-xs font-medium text-slate-500">${maturatoTitle(reportPrefix())}</span>
+                        <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums mt-0.5">${fc(ms.totalEuro)}</div>
                     </div>
 
-                    <button type="button" ${isStorico() ? 'disabled' : 'onclick="openMonthSummaryModal()"'}
-                        class="mt-3 w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-default text-slate-800 text-xs font-bold text-center transition-all cursor-pointer">Dettaglio mese</button>
                     <div class="mt-3 space-y-2 text-xs">${rows}</div>`;
             }
         }
@@ -3582,6 +3582,11 @@
         // periodo 2021-2025 (storico): le voci del report e degli incassi non sono cliccabili
         function isStorico() {
             return parseInt(document.getElementById('filter-year').value, 10) <= 2025;
+        }
+
+        function maturatoTitle(prefix) {
+            if (prefix.length === 4) return 'Totale maturato';
+            return `Totale maturato nel mese di ${getMonthNameIT(prefix.slice(5, 7)).toLowerCase()} ${prefix.slice(0, 4)}`;
         }
 
         function reportPrefix() {
