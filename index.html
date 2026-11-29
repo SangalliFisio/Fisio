@@ -149,9 +149,7 @@
                 <button type="button" onclick="changePeriodMonth(1)" title="Mese successivo" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
             </div>
             <div class="flex items-center gap-1">
-                <button type="button" onclick="changePeriodYear(-1)" title="Anno precedente" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
                 <button type="button" id="period-year-btn" data-noswipe onclick="toggleYearPicker()" title="Scegli l'anno" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-800 text-sm font-extrabold cursor-pointer shrink-0"><span id="period-year-label">2026</span><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
-                <button type="button" onclick="changePeriodYear(1)" title="Anno successivo" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
             </div>
             <div id="month-picker" data-noswipe class="hidden bg-white border border-slate-200 rounded-2xl shadow-xl p-3" style="position:absolute;z-index:30;top:calc(100% + .5rem);left:0;width:16rem"></div>
             <div id="year-picker" data-noswipe class="hidden bg-white border border-slate-200 rounded-2xl shadow-xl p-3" style="position:absolute;z-index:30;top:calc(100% + .5rem);right:0;width:14rem"></div>
@@ -228,6 +226,17 @@
         </section>
     </main>
 
+    <!-- MODALE: TOTALE (incassato e privati cash di tutti gli anni) -->
+    <div id="total-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2"><i data-lucide="sigma" class="w-5 h-5 text-teal-600"></i>Totale</h3>
+                <button type="button" onclick="closeModal('total-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="total-body" class="space-y-4"></div>
+        </div>
+    </div>
+
     <!-- MODALE: GRAFICO -->
     <div id="chart-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
@@ -249,6 +258,9 @@
             <div class="space-y-5">
                 <button type="button" onclick="openCatsModal()" class="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border-2 border-teal-500 bg-teal-50 text-teal-800 text-sm font-bold cursor-pointer">
                     <span class="flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4"></i>Categorie e sottocategorie</span><i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="openTotalModal()" class="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-bold cursor-pointer">
+                    <span class="flex items-center gap-2"><i data-lucide="sigma" class="w-4 h-4"></i>Totale</span><i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
                 <div>
                     <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Dati</h4>
@@ -3565,6 +3577,29 @@
             const m = document.getElementById('filter-month').value || state.selectedDate.slice(5, 7);
             return m === 'all' ? y : `${y}-${m}`;
         }
+        // totale di tutti gli anni (dal 2021): incassato (categorie) e Privati Cash
+        function openTotalModal() {
+            const yearOf = d => String(d || '').slice(0, 4);
+            const inc = {}, cash = {};
+            state.payments.forEach(p => { const y = yearOf(p.date); if (y >= '2021') inc[y] = (inc[y] || 0) + (Number(p.amount) || 0); });
+            state.cashPayments.forEach(p => { const y = yearOf(p.date); if (y >= '2021') cash[y] = (cash[y] || 0) + (Number(p.amount) || 0); });
+            const years = Array.from(new Set([...Object.keys(inc), ...Object.keys(cash)])).sort();
+            const sum = o => Object.values(o).reduce((a, v) => a + v, 0);
+            const box = (label, value, cls) => `<div class="p-4 rounded-xl border border-slate-200 bg-slate-50"><span class="text-xs font-medium text-slate-500 block">${label}</span><span class="text-2xl font-extrabold tabular-nums ${cls}">${fc(value)}</span></div>`;
+            const rows = years.map(y => `<div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 text-sm"><span class="font-bold text-slate-900">${y}</span><span class="tabular-nums text-slate-700">Incassato ${fc(inc[y] || 0)}</span><span class="tabular-nums text-slate-700">Privati cash ${fc(cash[y] || 0)}</span></div>`).join('');
+            document.getElementById('total-body').innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${box('Totale incassato (dal 2021)', sum(inc), 'text-emerald-700')}
+                    ${box('Totale privati cash (dal 2021)', sum(cash), 'text-slate-900')}
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Per anno</h4>
+                    <div class="space-y-1.5">${rows || '<p class="text-xs text-slate-500">Nessun incasso registrato.</p>'}</div>
+                </div>`;
+            document.getElementById('total-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
         function syncChartToPeriod() {
             const { year, month } = periodPayments();
             chartAnchor = month === 'all' ? `${year}-01-01` : `${year}-${month}-01`;
