@@ -263,6 +263,10 @@
                     <span class="flex items-center gap-2"><i data-lucide="sigma" class="w-4 h-4"></i>Totale</span><i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
                 <div>
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Partita IVA</h4>
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 tabular-nums">P.IVA: 04508990167 - INIZIO: 01/03/2021 - C.U: X2PH38J</div>
+                </div>
+                <div>
                     <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Dati</h4>
                                         <div class="flex gap-2">
                         <button type="button" onclick="shareBackup()" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold whitespace-nowrap cursor-pointer"><i data-lucide="hard-drive-download" class="w-3.5 h-3.5 text-indigo-600"></i><span>Backup</span></button>
@@ -3581,16 +3585,27 @@
         function openTotalModal() {
             const yearOf = d => String(d || '').slice(0, 4);
             const inc = {}, cash = {};
-            state.payments.forEach(p => { const y = yearOf(p.date); if (y >= '2021') inc[y] = (inc[y] || 0) + (Number(p.amount) || 0); });
+            let netAll = 0;
+            state.payments.forEach(p => {
+                const y = yearOf(p.date);
+                if (y < '2021') return;
+                const amt = Number(p.amount) || 0;
+                inc[y] = (inc[y] || 0) + amt;
+                netAll += amt * netRateFor(y);
+            });
             state.cashPayments.forEach(p => { const y = yearOf(p.date); if (y >= '2021') cash[y] = (cash[y] || 0) + (Number(p.amount) || 0); });
-            const years = Array.from(new Set([...Object.keys(inc), ...Object.keys(cash)])).sort();
+            const years = Array.from(new Set([...Object.keys(inc), ...Object.keys(cash)])).sort().reverse();
             const sum = o => Object.values(o).reduce((a, v) => a + v, 0);
-            const box = (label, value, cls) => `<div class="p-4 rounded-xl border border-slate-200 bg-slate-50"><span class="text-xs font-medium text-slate-500 block">${label}</span><span class="text-2xl font-extrabold tabular-nums ${cls}">${fc(value)}</span></div>`;
+            const whole = v => Math.round(v).toLocaleString('it-IT') + ' €';
+            const totInc = sum(inc), tasse = totInc - netAll;
+            const box = (label, value, cls) => `<div class="p-4 rounded-xl border border-slate-200 bg-slate-50"><span class="text-xs font-medium text-slate-500 block">${label}</span><span class="text-2xl font-extrabold tabular-nums ${cls}">${value}</span></div>`;
             const rows = years.map(y => `<div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 text-sm"><span class="font-bold text-slate-900">${y}</span><span class="tabular-nums text-slate-700">Incassato ${fc(inc[y] || 0)}</span><span class="tabular-nums text-slate-700">Privati cash ${fc(cash[y] || 0)}</span></div>`).join('');
             document.getElementById('total-body').innerHTML = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    ${box('Totale incassato (dal 2021)', sum(inc), 'text-emerald-700')}
-                    ${box('Totale privati cash (dal 2021)', sum(cash), 'text-slate-900')}
+                    ${box('Totale incassato', fc(totInc), 'text-emerald-700')}
+                    ${box('Totale privati cash', fc(sum(cash)), 'text-slate-900')}
+                    ${box('Tasse', whole(tasse), 'text-rose-700')}
+                    ${box('Netto', whole(netAll), 'text-emerald-700')}
                 </div>
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Per anno</h4>
