@@ -3412,7 +3412,6 @@
             const whole = v => Math.round(v).toLocaleString('it-IT') + ' €';
             const netEst = Math.round(list.reduce((a, p) => a + (Number(p.amount) || 0) * netRateFor(String(p.date || '').slice(0, 4)), 0));
             // box Totale incassato nascosto se 0,00 €
-            document.getElementById('kpi-collected-block').classList.toggle('hidden', Math.round(totalCollected * 100) === 0);
             document.getElementById('kpi-tax').textContent = whole(Math.round(totalCollected) - netEst);
             document.getElementById('kpi-net').textContent = whole(netEst);
 
@@ -3425,7 +3424,7 @@
                         <i data-lucide="chevron-right" class="w-4 h-4 pc-mid"></i>
                     </span>
                 </button>`;
-            let html = state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'payments') && (!c.deleted || sums[c.id])).map(c => row(c.id, c.color, c.name, sums[c.id] || 0)).join('');
+            let html = state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'payments') && (!c.deleted || sums[c.id]) && (sums[c.id] || 0) > 0).map(c => row(c.id, c.color, c.name, sums[c.id] || 0)).join('');
             if (sums['?']) html += row('?', 'gray', 'Altro', sums['?']);
             document.getElementById('kpi-cats').innerHTML = html;
             renderCashBox();
@@ -3507,7 +3506,7 @@
             if (monthLabel) monthLabel.textContent = getMonthLabelIT(prefix);
             const navBtn = 'w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0';
 
-            const rows = visibleCats(ms).map(c => {
+            const rows = visibleCats(ms).filter(c => ((ms.byCat[c.id] || {}).euro || 0) > 0).map(c => {
                 const b = ms.byCat[c.id] || { count: 0, euro: 0, subs: {} };
                 const np = Object.keys(ms.privateByPatient).length;
                 const title = c.mode === 'patients' ? `${c.name} (${np} ${np === 1 ? 'paziente' : 'pazienti'})` : c.name;
@@ -3529,10 +3528,10 @@
             const monthCard = document.getElementById('month-summary-card');
             if (monthCard) {
                 monthCard.innerHTML = `
-                    ${ms.totalEuro > 0 ? `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
                         <span class="text-xs font-medium text-slate-500">Totale maturato nel mese</span>
                         <span class="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">${fc(ms.totalEuro)}</span>
-                    </div>` : ''}
+                    </div>
 
                     <div class="mt-3 space-y-2 text-xs">${rows}</div>`;
             }
@@ -3729,6 +3728,96 @@
             persistChanges({ syncCloud: false });
         }
 
+        // storico 2024: Studio 3R (fatturato con bollo, incasso il 10 del mese dopo con rivalsa) e privati (202 € a settembre e a ottobre)
+        function seedHistory2024() {
+            const FLAG = 'fisioconto_hist_2024_v1';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            const STUDIO = [745.20, 833.20, 958.80, 856.40, 1384.40, 707.60, 686.00, 610.80, 1627.60, 1632.40, 1310.80, 1239.60];
+            const p2 = n => String(n).padStart(2, '0');
+            const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+            const lastSunday = (y, m) => { const d = new Date(y, m, 0); d.setDate(d.getDate() - d.getDay()); return d; };
+            const studio = state.categories.find(x => x.mode === 'amount' && String(x.name).trim().toLowerCase() === 'studio 3r');
+            STUDIO.forEach((fat, i) => {
+                const m = i + 1;
+                if (!studio) return;
+                const rec = getDayRecord(iso(lastSunday(2024, m)));
+                if (!rec.counts[studio.id]) rec.counts[studio.id] = fat;
+                const pid = `hist24-s3r-${p2(m)}`;
+                if (!state.payments.some(x => x.id === pid)) state.payments.push({
+                    id: pid, cat: studio.id, category: studio.name,
+                    amount: Math.round((fat + fat * 0.04) * 100) / 100,
+                    date: iso(new Date(2024, m, 10)), note: `Studio 3R ${getMonthNameIT(p2(m)).toLowerCase()} 2024 (con rivalsa)`, forMonth: `2024-${p2(m)}`
+                });
+            });
+            // privati: 202 € maturati e incassati a settembre e a ottobre 2024
+            const priv = state.categories.find(x => x.id === 'privati');
+            if (priv) {
+                const PRIV_RATE = 202;
+                let hist = (state.rateHistory.privati || []).filter(e => e.from !== '2024-09-01' && e.from !== '2024-11-01');
+                const afterOct = rateFor('privati', '2024-11-01');
+                hist = hist.concat([{ from: '2024-09-01', rate: PRIV_RATE }, { from: '2024-11-01', rate: afterOct }]);
+                hist.sort((a, b) => (a.from < b.from ? -1 : 1));
+                hist[0].from = '0000-01-01';
+                state.rateHistory.privati = hist;
+                [[9, 'hist24-priv-09'], [10, 'hist24-priv-10']].forEach(([m, pid]) => {
+                    const day = iso(lastSunday(2024, m));
+                    const rec = getDayRecord(day);
+                    if (!rec.privati['Storico 2024']) rec.privati['Storico 2024'] = 1;
+                    if (!state.payments.some(x => x.id === pid)) state.payments.push({
+                        id: pid, cat: 'privati', category: priv.name, amount: PRIV_RATE,
+                        date: day, note: `Privati ${getMonthNameIT(p2(m)).toLowerCase()} 2024`, forMonth: `2024-${p2(m)}`
+                    });
+                });
+            }
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
+        // Casa Serena 2024: accessi ADI e RSA aperta per mese (26 € ad accesso + 2 € di bollo); incasso il 10 del mese dopo con rivalsa 4%
+        function seedHistoryCasa2024() {
+            const FLAG = 'fisioconto_hist_2024_dom_v1';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            const ADI = [22, 19, 0, 0, 0, 0, 0, 9, 12, 16, 10, 18];
+            const RSA = [36, 39, 49, 50, 49, 43, 43, 36, 40, 43, 34, 23];
+            const RATE_DOM = 26, BOLLO = 2;
+            const dom = state.categories.find(x => x.id === 'domiciliari');
+            const p2 = n => String(n).padStart(2, '0');
+            const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+            if (dom) ADI.forEach((adi, i) => {
+                const m = i + 1;
+                const last = new Date(2024, m, 0); last.setDate(last.getDate() - last.getDay());
+                const rec = getDayRecord(iso(last));
+                if (adi > 0 && !rec.counts['domiciliari:adi']) rec.counts['domiciliari:adi'] = adi;
+                if (RSA[i] > 0 && !rec.counts['domiciliari:rsa']) rec.counts['domiciliari:rsa'] = RSA[i];
+                const fat = (adi + RSA[i]) * RATE_DOM + BOLLO;
+                const pid = `hist24-dom-${p2(m)}`;
+                if (!state.payments.some(x => x.id === pid)) state.payments.push({
+                    id: pid, cat: dom.id, category: dom.name,
+                    amount: Math.round(fat * 100) / 100,
+                    date: iso(new Date(2024, m, 10)), note: `Casa Serena ${getMonthNameIT(p2(m)).toLowerCase()} 2024`, forMonth: `2024-${p2(m)}`
+                });
+            });
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
+        // Casa Serena 2024: tolta la rivalsa 4% dagli incassi gia' salvati (resta fatturato = accessi x 26 € + 2 € bollo)
+        function fixCasa2024NoRivalsa() {
+            const FLAG = 'fisioconto_fix_casa2024_v2';
+            try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+            const ADI = [22, 19, 0, 0, 0, 0, 0, 9, 12, 16, 10, 18];
+            const RSA = [36, 39, 49, 50, 49, 43, 43, 36, 40, 43, 34, 23];
+            state.payments.forEach(p => {
+                const m = /^hist24-dom-(\d\d)$/.exec(String(p.id));
+                if (!m) return;
+                const i = Number(m[1]) - 1;
+                p.amount = Math.round(((ADI[i] + RSA[i]) * 26 + 2) * 100) / 100;
+                p.note = `Casa Serena ${getMonthNameIT(m[1]).toLowerCase()} 2024`;
+            });
+            try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+            persistChanges({ syncCloud: false });
+        }
+
         // correzione una tantum: novembre e dicembre 2026 tornano a 0 (si tolgono i valori inseriti in precedenza)
         function fixStudio3RNovDec() {
             const FLAG = 'fisioconto_seed_studio3r_2026_v3';
@@ -3823,6 +3912,9 @@
             seedStudio3R();
             fixStudio3RNovDec();
             seedHistory2025();
+            seedHistory2024();
+            seedHistoryCasa2024();
+            fixCasa2024NoRivalsa();
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
             populateYearFilter();
