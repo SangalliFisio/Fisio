@@ -104,15 +104,10 @@
                         <i data-lucide="clipboard-list" class="w-4 h-4 hidden sm:block"></i>
                         <span class="sm:hidden">Lavoro</span><span class="hidden sm:inline">Conteggio Lavoro</span>
                     </button>
-                    <button id="tab-report" type="button" onclick="switchTab('report')"
+                    <button id="tab-rapporto" type="button" onclick="switchTab('rapporto')"
                         class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
                         <i data-lucide="chart-column" class="w-4 h-4 hidden sm:block"></i>
-                        <span>Report</span>
-                    </button>
-                    <button id="tab-payments" type="button" onclick="switchTab('payments')"
-                        class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
-                        <i data-lucide="wallet" class="w-4 h-4 hidden sm:block"></i>
-                        <span class="sm:hidden">Incassi</span><span class="hidden sm:inline">Registro Incassi</span>
+                        <span class="sm:hidden">Report</span><span class="hidden sm:inline">Report &amp; incassi</span>
                     </button>
                 </nav>
             </div>
@@ -191,16 +186,10 @@
         <!-- ========================================== -->
         <!-- 3. SCHEDA REGISTRO INCASSI                 -->
         <!-- ========================================== -->
-        <section id="view-report" class="hidden space-y-4">
-            <!-- Riepilogo del mese -->
+        <section id="view-rapporto" class="hidden space-y-4">
+            <!-- Totale maturato nel mese -->
             <div id="month-summary-card" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between"></div>
-            <!-- Grafico maturato per categoria -->
-            <div id="report-chart-card" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs"></div>
-        </section>
-
-        <section id="view-payments" class="hidden space-y-4">
-
-            <!-- Riepilogo Incassi (stesso stile del riepilogo mensile) -->
+            <!-- Totale incassato: tasse e netto centrati verticalmente -->
             <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
                 <div id="kpi-collected-block">
                     <span class="text-xs font-medium text-slate-500">Totale incassato</span>
@@ -212,31 +201,24 @@
                         </div>
                     </div>
                 </div>
-
                 <div id="kpi-cats" class="mt-3.5 space-y-2 text-xs"></div>
             </div>
-
-            <!-- Totale Privati Cash (gruppo 2: separato dai totali del gruppo 1) -->
+            <!-- Privati Cash: totale a sinistra, Registra incasso a destra -->
             <div id="cash-box" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-                <div class="pb-3.5 border-b border-slate-100">
-                    <h2 id="cash-box-title" class="text-base sm:text-lg font-extrabold text-slate-900">Privati Cash</h2>
-                </div>
-
-                <div class="mt-3.5">
-                    <span id="cash-box-label" class="text-xs font-medium text-slate-500">Totale Privati Cash</span>
-                    <div class="flex flex-wrap items-baseline justify-between gap-2 mt-0.5">
+                <h2 id="cash-box-title" class="hidden"></h2>
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <span id="cash-box-label" class="text-xs font-medium text-slate-500">Totale Privati Cash</span>
                         <div id="kpi-cash-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0,00 €</div>
+                        <span id="kpi-cash-due" class="text-xs font-bold text-rose-700 tabular-nums block mt-0.5"></span>
                     </div>
-                    <span id="kpi-cash-due" class="text-xs font-bold text-rose-700 tabular-nums block mt-0.5"></span>
+                    <button type="button" onclick="openCashPayModal()" class="py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer shrink-0">Registra incasso</button>
                 </div>
-
-                <button type="button" onclick="openCashPayModal()" class="mt-3.5 w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer">Registra incasso</button>
-
                 <div id="kpi-cash-rows" class="mt-3.5 space-y-2 text-xs"></div>
             </div>
-
+            <!-- Grafico -->
+            <div id="report-chart-card" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs"></div>
         </section>
-
     </main>
 
     <!-- MODALI: IMPOSTAZIONI, TARIFFE, CATEGORIA, INFO -->
@@ -1823,7 +1805,7 @@
 
         const fc = v => formatCurrency(v);
         const catById = id => (state.categories || []).find(c => c.id === id);
-        const HIDE_SCREENS = ['work', 'report', 'payments'];
+        const HIDE_SCREENS = ['work', 'report'];
         const hiddenIn = (c, screen) => !!(c && (c.hideIn || []).includes(screen));
         const hiddenAll = c => !!c && HIDE_SCREENS.every(k => hiddenIn(c, k));
         const catHidden = id => hiddenAll(catById(id));
@@ -1886,7 +1868,7 @@
                 unit: String(c.unit || 'prestazione'),
                 deleted: !!c.deleted,
                 purged: !!c.purged,
-                hideIn: HIDE_SCREENS.filter(x => Array.isArray(c.hideIn) ? c.hideIn.includes(x) : !!c.hidden),
+                hideIn: HIDE_SCREENS.filter(x => Array.isArray(c.hideIn) ? (c.hideIn.includes(x) || (x === 'report' && c.hideIn.includes('payments'))) : !!c.hidden),
                 icon: CAT_ICONS.includes(c.icon) ? c.icon : null,
                 subs: (Array.isArray(c.subs) ? c.subs : []).map(s => ({ id: String(s.id), name: String(s.name || 'Sottocategoria'), deleted: !!s.deleted, purged: !!s.purged, hidden: !!s.hidden }))
             };
@@ -2554,7 +2536,7 @@
             });
             persistChanges();
             closeModal('quick-payment-modal');
-            if (!document.getElementById('view-payments').classList.contains('hidden')) { populateYearFilter(); renderPayments(); }
+            if (!document.getElementById('view-rapporto').classList.contains('hidden')) { populateYearFilter(); renderRapporto(); }
             else renderWorkView();
             showToast('Incasso registrato');
         }
@@ -2709,7 +2691,7 @@
             showToast('Sottocategoria eliminata definitivamente');
         }
         let screensCatId = null;
-        const SCREEN_LABELS = { work: 'Lavoro', report: 'Report', payments: 'Incassi' };
+        const SCREEN_LABELS = { work: 'Lavoro', report: 'Report & incassi' };
         function openScreensModal(cid) {
             const c = catById(cid);
             if (!c) return;
@@ -3394,21 +3376,27 @@
         const NET_RATE = 0.68;
         // netto stimato: fino al 2025 (aliquota 5%) incassato x 0,76; dal 2026 regime forfettario (incassato x 0,68)
         const netRateFor = year => (Number(year) <= 2025 ? 0.76 : NET_RATE);
-        function renderPayments() {
-            populateYearFilter();
+        function renderPayments() { renderRapporto(); }
+
+        function renderRapporto() {
             syncPaymentsBar();
+            renderReport();
+            renderIncassiBox();
+            renderCashBox();
+            lucide.createIcons();
+        }
+
+        // totale incassato del periodo, tasse e netto, e righe per categoria (con apertura del dettaglio)
+        function renderIncassiBox() {
             const { list } = periodPayments();
             const sums = {};
             list.forEach(p => { const k = p.cat || '?'; sums[k] = (sums[k] || 0) + (Number(p.amount) || 0); });
-            const totalCollected = list.reduce((a, p) => a + (Number(p.amount) || 0), 0);
-            document.getElementById('kpi-total-collected').textContent = fc(totalCollected);
-            // stima tasse e netto a cifra piena (stessa formula del foglio: netto = incassato x 0,68)
+            const total = list.reduce((a, p) => a + (Number(p.amount) || 0), 0);
             const whole = v => Math.round(v).toLocaleString('it-IT') + ' €';
             const netEst = Math.round(list.reduce((a, p) => a + (Number(p.amount) || 0) * netRateFor(String(p.date || '').slice(0, 4)), 0));
-            // box Totale incassato nascosto se 0,00 €
-            document.getElementById('kpi-tax').textContent = whole(Math.round(totalCollected) - netEst);
+            document.getElementById('kpi-total-collected').textContent = fc(total);
+            document.getElementById('kpi-tax').textContent = whole(Math.round(total) - netEst);
             document.getElementById('kpi-net').textContent = whole(netEst);
-
             const row = (id, color, name, amount) => `
                 <button type="button" onclick="openPaymentReport('${id}')"
                     class="pal-${color} pc-soft w-full flex items-center justify-between gap-2 p-2.5 rounded-xl transition-opacity hover:opacity-85 cursor-pointer text-left">
@@ -3418,11 +3406,9 @@
                         <i data-lucide="chevron-right" class="w-4 h-4 pc-mid"></i>
                     </span>
                 </button>`;
-            let html = state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'payments') && (!c.deleted || sums[c.id]) && (sums[c.id] || 0) > 0).map(c => row(c.id, c.color, c.name, sums[c.id] || 0)).join('');
+            let html = state.categories.filter(c => c.mode !== 'cash' && !hiddenIn(c, 'report') && (!c.deleted || sums[c.id]) && (sums[c.id] || 0) > 0).map(c => row(c.id, c.color, c.name, sums[c.id] || 0)).join('');
             if (sums['?']) html += row('?', 'gray', 'Altro', sums['?']);
             document.getElementById('kpi-cats').innerHTML = html;
-            renderCashBox();
-            lucide.createIcons();
         }
 
         function openPaymentReport(catId) {
@@ -3463,36 +3449,22 @@
         }
 
         function switchTab(tab) {
-            // report e incassi mostrano lo stesso mese quando si passa dall'uno all'altro
-            const prev = ['work', 'report', 'payments'].find(k => !document.getElementById('view-' + k).classList.contains('hidden'));
-            if (prev === 'report' && tab === 'payments') {
-                document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
-                document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
-            } else if (prev === 'payments' && tab === 'report') {
-                const mv = document.getElementById('filter-month').value || 'all';
-                if (mv === 'all') {
-                    const t = getTodayISO();
-                    setSelectedMonth(parseInt(t.slice(0, 4), 10), parseInt(t.slice(5, 7), 10));
-                } else {
-                    populateYearFilter();
-                    setSelectedMonth(parseInt(document.getElementById('filter-year').value, 10), parseInt(mv, 10));
-                }
-            }
+            const key = tab === 'rapporto' ? 'rapporto' : 'work';
             const on = 'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-teal-700 shadow-xs cursor-pointer';
             const off = 'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
-            ['work', 'report', 'payments'].forEach(k => {
-                document.getElementById('view-' + k).classList.toggle('hidden', k !== tab);
-                document.getElementById('tab-' + k).className = k === tab ? on : off;
+            ['work', 'rapporto'].forEach(k => {
+                document.getElementById('view-' + k).classList.toggle('hidden', k !== key);
+                document.getElementById('tab-' + k).className = k === key ? on : off;
             });
-            document.getElementById('date-bar').classList.toggle('hidden', tab !== 'work');
-            document.getElementById('payments-bar').classList.toggle('hidden', tab !== 'payments' && tab !== 'report');
-            if (tab === 'report') {
+            document.getElementById('date-bar').classList.toggle('hidden', key !== 'work');
+            document.getElementById('payments-bar').classList.toggle('hidden', key !== 'rapporto');
+            toggleMonthPicker(false);
+            if (key === 'rapporto') {
+                // il selettore mese/anno parte dalla data selezionata in Lavoro
                 document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
                 document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
-            }
-            toggleMonthPicker(false);
-            if (tab === 'payments') { populateYearFilter(); renderPayments(); }
-            else renderWorkView();
+                renderRapporto();
+            } else renderWorkView();
             lucide.createIcons();
         }
 
@@ -3541,12 +3513,12 @@
             return m === 'all' ? y : `${y}-${m}`;
         }
         function onPeriodChanged() {
-            const rv = document.getElementById('view-report');
+            const rv = document.getElementById('view-rapporto');
             if (rv && !rv.classList.contains('hidden')) renderReport(); else renderPayments();
         }
 
         function renderReport() {
-            if (document.getElementById('view-report').classList.contains('hidden')) return;
+            if (document.getElementById('view-rapporto').classList.contains('hidden')) return;
             syncPaymentsBar();
             renderMonthSummary();
             renderChart();
@@ -3562,6 +3534,7 @@
         function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 
         function chartData() {
+            if (chartAnchor && chartAnchor < '2026-01-01') chartAnchor = '2026-01-01';
             if (!chartAnchor) chartAnchor = getTodayISO();
             const slots = [];
             let title;
@@ -3569,7 +3542,7 @@
                 const start = weekStartISO(chartAnchor);
                 for (let i = 0; i < 7; i++) {
                     const iso = isoAdd(start, i);
-                    const ds = state.dailyLogs[iso] ? getDayStats(iso) : { byCat: {}, totalEuro: 0 };
+                    const ds = state.dailyLogs[iso] && iso >= '2026-01-01' ? getDayStats(iso) : { byCat: {}, totalEuro: 0 };
                     // nella settimana non mostro le categorie a importo mensile (es. Studio 3R)
                     const byCat = {}; let total = 0;
                     Object.entries(ds.byCat).forEach(([id, b]) => { const c = catById(id); if (c && c.mode === 'amount') return; byCat[id] = b; total += b.euro; });
@@ -3630,9 +3603,13 @@
                 : 'Tocca una colonna per vedere il dettaglio';
             const tog = (m, label) => `<button type="button" onclick="setChartMode('${m}')" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${chartMode === m ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'}">${label}</button>`;
             el.innerHTML = `
-                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                    <h2 class="text-base font-extrabold text-slate-900">Maturato per categoria</h2>
-                    <div class="flex items-center gap-2"><button type="button" onclick="chartGoToday()" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer">Oggi</button><div class="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">${tog('week', 'Settimana')}${tog('year', 'Anno')}</div></div>
+                <div class="flex items-center justify-center gap-2 pb-3 border-b border-slate-100">
+                    <button type="button" onclick="chartGoToday()" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer">Oggi</button>
+                    <div class="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">${tog('week', 'Settimana')}${tog('year', 'Anno')}</div>
+                    <label class="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer" title="Vai a un giorno">
+                        <i data-lucide="calendar" class="w-4 h-4"></i>
+                        <input type="date" min="2026-01-01" value="${chartAnchor || getTodayISO()}" onchange="chartPickDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                    </label>
                 </div>
                 <div class="mt-3 flex items-center justify-center gap-3">
                     <button type="button" onclick="shiftChart(-1)" title="Precedente" class="${CH_NAV}"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -3642,6 +3619,12 @@
                 <div class="text-center text-xs text-slate-500 mt-1">Totale periodo <b class="text-slate-900 tabular-nums">${fc(periodTotal)}</b></div>
                 <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto mt-2 text-slate-600" role="img" aria-label="Grafico del maturato per categoria">${g}</svg>
                                 <div class="mt-3 text-xs text-center text-slate-500 min-h-[3rem]">${detail}</div>`;
+        }
+
+        function chartPickDate(iso) {
+            if (!iso) return;
+            chartAnchor = iso < '2026-01-01' ? '2026-01-01' : iso;
+            selectDateFromModal(iso);
         }
 
         function chartGoToday() { chartAnchor = getTodayISO(); chartSel = null; renderChart(); lucide.createIcons(); }
@@ -4110,7 +4093,7 @@
         // SWIPE TRA LE SEZIONI (lavoro / report / incassi)
         // ==========================================
         (function initTabSwipe() {
-            const ORDER = ['work', 'report', 'payments'];
+            const ORDER = ['work', 'rapporto'];
             let sx = 0, sy = 0, t0 = 0, active = false;
             document.addEventListener('touchstart', e => {
                 const blocked = e.touches.length !== 1
