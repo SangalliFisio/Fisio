@@ -1673,6 +1673,27 @@
         // ==========================================
         const LAST_BACKUP_KEY = 'fisioconto_last_backup_v1';
 
+        // avviso ben visibile se l'ultimo backup è più vecchio di 7 giorni (o non è mai stato fatto, con dati presenti)
+        function checkBackupReminder() {
+            const hasData = Object.keys(state.dailyLogs || {}).length > 0 || state.payments.length > 0 || state.cashPayments.length > 0;
+            let last = null;
+            try { last = localStorage.getItem(LAST_BACKUP_KEY); } catch (e) {}
+            const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : Infinity;
+            if (!hasData || days < 7) return;
+            const main = document.querySelector('main');
+            if (!main || document.getElementById('backup-banner')) return;
+            const b = document.createElement('div');
+            b.id = 'backup-banner';
+            b.className = 'bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3 flex items-center justify-between gap-3 text-sm font-semibold shadow-xs';
+            const txt = last ? `Ultimo backup ${days} giorni fa.` : 'Non hai ancora fatto un backup dei tuoi dati.';
+            b.innerHTML = `<span>${txt}</span>
+                <span class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="shareBackup()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Backup ora</button>
+                    <button type="button" onclick="this.closest('#backup-banner').remove()" title="Chiudi" class="p-1 rounded-lg text-amber-800 hover:bg-amber-100 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </span>`;
+            main.insertBefore(b, main.firstChild);
+        }
+
         function buildBackupPayload() {
             return {
                 app: 'fisioconto',
@@ -1693,6 +1714,8 @@
         function markBackupDone() {
             try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString()); } catch (e) {}
             renderBackupPill();
+            const bn = document.getElementById('backup-banner');
+            if (bn) bn.remove();
         }
 
         function renderBackupPill() {
@@ -4284,6 +4307,7 @@
             populateYearFilter();
             renderWorkView();
             renderBackupPill();
+            checkBackupReminder();
             lucide.createIcons();
 
             syncHeaderHeight();
