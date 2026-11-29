@@ -2436,17 +2436,36 @@
             if (c.mode === 'patients') {
                 list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Riepilogo pazienti del mese</h4><div class="space-y-2">${patientRowsHTML(ms, true)}</div>`;
             } else {
-                const days = ms.daysBreakdown.filter(d => d.byCat[id]);
-                list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Dettaglio giornate del mese</h4><div class="space-y-1.5">${days.length ? days.map(d => {
-                    const bb = d.byCat[id];
-                    const parts = Object.entries(bb.subs).filter(([k]) => k.includes(':') && !isBonusKey(k)).map(([k, v]) => `${keyLabel(k)}: ${v.count}`).join(' · ');
-                    const nAcc = countNoBonus(bb);
-                    return `
-                        <button type="button" onclick="selectDateFromModal('${d.date}')" class="w-full p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-between gap-2 text-left text-xs cursor-pointer">
-                            <div class="min-w-0"><span class="font-semibold text-slate-800 block">${formatWeekdayDMY(d.date)}</span>${parts ? `<span class="text-[11px] text-slate-500">${escapeHTML(parts)}</span>` : ''}</div>
-                            <span class="font-bold text-slate-900 tabular-nums shrink-0">${c.mode === 'amount' ? fc(bb.euro) : nAcc + ' ' + plural(c.unit, nAcc) + ' · ' + fc(bb.euro)}</span>
-                        </button>`;
-                }).join('') : `<p class="text-xs text-slate-500">Nessuna prestazione questo mese.</p>`}</div>`;
+                if (prefix.length === 4) {
+                    // Tutti i mesi: un riepilogo per mese, dal più recente
+                    const months = [];
+                    for (let m = 12; m >= 1; m--) {
+                        const mm = String(m).padStart(2, '0');
+                        const bb = getMonthStats(`${prefix}-${mm}`).byCat[id];
+                        if (!bb || (bb.count <= 0 && bb.euro <= 0)) continue;
+                        const nAcc = countNoBonus(bb);
+                        const action = isStorico() ? 'disabled' : 'onclick="closeModal(\'category-detail-modal\'); selectPaymentMonth(\'' + mm + '\')"';
+                        months.push(`
+                            <button type="button" ${action} class="w-full p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-default flex items-center justify-between gap-2 text-left text-xs cursor-pointer">
+                                <span class="font-semibold text-slate-800">${getMonthLabelIT(`${prefix}-${mm}`)}</span>
+                                <span class="font-bold text-slate-900 tabular-nums shrink-0">${c.mode === 'amount' ? fc(bb.euro) : nAcc + ' ' + plural(c.unit, nAcc) + ' · ' + fc(bb.euro)}</span>
+                            </button>`);
+                    }
+                    list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Dettaglio dei mesi</h4><div class="space-y-1.5">${months.join('') || '<p class="text-xs text-slate-500">Nessuna prestazione in questo anno.</p>'}</div>`;
+                } else {
+                    // mese scelto: le giornate, dalla più recente
+                    const days = ms.daysBreakdown.filter(d => d.byCat[id]).slice().reverse();
+                    list = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Dettaglio giornate del mese</h4><div class="space-y-1.5">${days.length ? days.map(d => {
+                        const bb = d.byCat[id];
+                        const parts = Object.entries(bb.subs).filter(([k]) => k.includes(':') && !isBonusKey(k)).map(([k, v]) => `${keyLabel(k)}: ${v.count}`).join(' · ');
+                        const nAcc = countNoBonus(bb);
+                        return `
+                            <button type="button" onclick="selectDateFromModal('${d.date}')" class="w-full p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-between gap-2 text-left text-xs cursor-pointer">
+                                <div class="min-w-0"><span class="font-semibold text-slate-800 block">${formatWeekdayDMY(d.date)}</span>${parts ? `<span class="text-[11px] text-slate-500">${escapeHTML(parts)}</span>` : ''}</div>
+                                <span class="font-bold text-slate-900 tabular-nums shrink-0">${c.mode === 'amount' ? fc(bb.euro) : nAcc + ' ' + plural(c.unit, nAcc) + ' · ' + fc(bb.euro)}</span>
+                            </button>`;
+                    }).join('') : '<p class="text-xs text-slate-500">Nessuna prestazione questo mese.</p>'}</div>`;
+                }
             }
             document.getElementById('category-detail-content').innerHTML = `${top}<div>${list}</div>`;
             document.getElementById('category-detail-pay-btn').onclick = () => { closeModal('category-detail-modal'); openQuickPaymentModal(id); };
