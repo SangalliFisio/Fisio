@@ -3252,33 +3252,23 @@
             }
             const box = (l, val, cls) => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="text-[11px] font-medium text-slate-500 block">${l}</span><span class="text-base font-extrabold ${cls || 'text-slate-900'} tabular-nums mt-0.5 block">${val}</span></div>`;
             const h4 = t => `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">${t}</h4>`;
-            const pays = v.pays.slice().sort((x, y) => y.date.localeCompare(x.date)).map(x => `
-                <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px]">
-                    <div class="flex items-start justify-between gap-1">
-                        <div class="min-w-0">
-                            <span class="font-semibold text-slate-800 block">${formatDateShortIT(x.date)}</span>
-                            <span class="text-sm font-extrabold text-emerald-700 tabular-nums block">${fc(x.amount)}</span>
-                            ${x.note ? `<span class="text-slate-500 block truncate">${escapeHTML(x.note)}</span>` : ''}
-                        </div>
-                        <div class="flex flex-col shrink-0">
-                            <button type="button" onclick="editCashPayment('${escapeAttr(x.id)}')" title="Modifica incasso" class="p-1 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                            <button type="button" onclick="deleteCashPayment('${escapeAttr(x.id)}')" title="Elimina incasso" class="p-1 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                        </div>
-                    </div>
-                </div>`).join('') || `<p class="text-xs text-slate-500">Nessun incasso.</p>`;
-            const days = v.days.slice().sort((x, y) => y.date.localeCompare(x.date)).map(d => `
-                <button type="button" onclick="selectDateFromModal('${d.date}')" title="Apri il giorno nella schermata lavoro"
-                    class="w-full text-left p-2 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 active:scale-[.98] text-[11px] cursor-pointer transition-all">
-                    <span class="font-semibold text-slate-800 block">${formatWeekdayDMY(d.date)}</span>
-                    <span class="font-bold text-slate-900 tabular-nums block">${fc(d.euro)}</span>
-                </button>`).join('') || `<p class="text-xs text-slate-500">Nessuna seduta.</p>`;
+            const alloc = cashUnpaidByDay()[id] || {};
+            const days = v.days.slice().sort((x, y) => y.date.localeCompare(x.date)).map(d => {
+                const paid = d.euro > 0 && alloc[d.date] && alloc[d.date].due <= 0.004;
+                return `
+                <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                    <span class="font-semibold text-slate-800">${formatWeekdayDMY(d.date)}</span>
+                    <span class="flex items-center gap-2 shrink-0">
+                        <span class="font-bold text-slate-900 tabular-nums">${fc(d.euro)}</span>
+                        <button type="button" onclick="closeModal('info-modal'); openCashPayModal('${escapeAttr(id)}', true)" title="${paid ? 'Pagato' : 'Non pagato'}"
+                            class="w-7 h-7 rounded-lg border font-extrabold flex items-center justify-center cursor-pointer ${paid ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'bg-rose-50 border-rose-300 text-rose-600'}">${paid ? 'V' : 'X'}</button>
+                    </span>
+                </div>`;
+            }).join('') || `<p class="text-xs text-slate-500">Nessuna seduta.</p>`;
             const html = `
                 <div class="grid grid-cols-3 gap-2.5">${box('Maturato', fc(v.euro))}${box('Incassato', v.payLabel ? cashPaidHTML(v.payLabel) : fc(v.paid))}${box('Da incassare', fc(v.due), v.due > 0 ? 'text-rose-700' : 'text-slate-900')}</div>
                 <button type="button" onclick="closeModal('info-modal'); openCashPayModal('${escapeAttr(id)}', true)" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer">Registra incasso</button>
-                <div class="grid grid-cols-2 gap-2.5 items-start">
-                    <div>${h4('Sedute')}<div class="space-y-1.5">${days}</div></div>
-                    <div>${h4('Incasso')}<div class="space-y-1.5">${pays}</div></div>
-                </div>`;
+                <div>${h4('Sedute')}<div class="space-y-1.5">${days}</div></div>`;
             openInfoModal(v.name, `${period} · ${v.count} ${v.count === 1 ? 'seduta' : 'sedute'}`, html);
         }
 
