@@ -264,7 +264,7 @@
                 </button>
                 <div>
                     <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Partita IVA</h4>
-                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 tabular-nums">P.IVA: 04508990167 - INIZIO: 01/03/2021 - C.U: X2PH38J</div>
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 tabular-nums">P.IVA: 04508990167 (01/03/2021) - CU: X2PH38J</div>
                 </div>
                 <div>
                     <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Dati</h4>
@@ -3601,11 +3601,13 @@
             const box = (label, value, cls) => `<div class="p-4 rounded-xl border border-slate-200 bg-slate-50"><span class="text-xs font-medium text-slate-500 block">${label}</span><span class="text-2xl font-extrabold tabular-nums ${cls}">${value}</span></div>`;
             const rows = years.map(y => `<div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 text-sm"><span class="font-bold text-slate-900">${y}</span><span class="tabular-nums text-slate-700">Incassato ${fc(inc[y] || 0)}</span><span class="tabular-nums text-slate-700">Privati cash ${fc(cash[y] || 0)}</span></div>`).join('');
             document.getElementById('total-body').innerHTML = `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    ${box('Totale incassato', fc(totInc), 'text-emerald-700')}
+                <div class="space-y-2.5">
+                    ${box('Totale incassato', fc(totInc), 'text-slate-900')}
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50"><span class="text-xs font-medium text-slate-500 block">Tasse</span><span class="text-2xl font-extrabold tabular-nums text-rose-700">${whole(tasse)}</span></div>
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50"><span class="text-xs font-medium text-slate-500 block">Netto</span><span class="text-2xl font-extrabold tabular-nums text-emerald-700">${whole(netAll)}</span></div>
+                    </div>
                     ${box('Totale privati cash', fc(sum(cash)), 'text-slate-900')}
-                    ${box('Tasse', whole(tasse), 'text-rose-700')}
-                    ${box('Netto', whole(netAll), 'text-emerald-700')}
                 </div>
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Per anno</h4>
