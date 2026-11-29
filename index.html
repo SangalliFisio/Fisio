@@ -3140,7 +3140,7 @@
                 let idx = 0, rem = pl.length ? (Number(pl[0].amount) || 0) : 0;
                 out[id] = {};
                 list.forEach(x => {
-                    let need = x.euro, cover = null;
+                    let need = x.euro, cover = null, coverId = null;
                     while (need > 0.004 && idx < pl.length) {
                         if (rem <= 0.004) {
                             idx++;
@@ -3148,10 +3148,10 @@
                             continue;
                         }
                         const take = Math.min(rem, need);
-                        need -= take; rem -= take; cover = pl[idx].date;
+                        need -= take; rem -= take; cover = pl[idx].date; coverId = pl[idx].id;
                     }
                     const done = need <= 0.004;
-                    out[id][x.date] = { due: Math.round(Math.max(0, need) * 100) / 100, cover: done ? cover : null };
+                    out[id][x.date] = { due: Math.round(Math.max(0, need) * 100) / 100, cover: done ? cover : null, coverId: done ? coverId : null };
                 });
             });
             return out;
@@ -3255,12 +3255,15 @@
             const alloc = cashUnpaidByDay()[id] || {};
             const days = v.days.slice().sort((x, y) => y.date.localeCompare(x.date)).map(d => {
                 const paid = d.euro > 0 && alloc[d.date] && alloc[d.date].due <= 0.004;
+                const trash = paid && alloc[d.date].coverId ? `<button type="button" onclick="deleteCashPayment('${escapeAttr(alloc[d.date].coverId)}')" title="Elimina il pagamento"
+                            class="w-7 h-7 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : '';
                 return `
                 <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                     <span class="font-semibold text-slate-800">${formatWeekdayDMY(d.date)}</span>
                     <span class="flex items-center gap-2 shrink-0">
                         <span class="font-bold text-slate-900 tabular-nums">${fc(d.euro)}</span>
                         <span title="${paid ? 'Pagato' : 'Non pagato'}" class="w-7 h-7 rounded-lg border font-extrabold flex items-center justify-center ${paid ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'bg-rose-50 border-rose-300 text-rose-600'}">${paid ? 'V' : 'X'}</span>
+                        ${trash}
                     </span>
                 </div>`;
             }).join('') || `<p class="text-xs text-slate-500">Nessuna seduta.</p>`;
