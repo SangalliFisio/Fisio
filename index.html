@@ -1207,6 +1207,7 @@
         }
 
         function getMonthLabelIT(yearMonthPrefix) {
+            if (/^\d{4}$/.test(yearMonthPrefix)) return yearMonthPrefix;
             const [y, m] = yearMonthPrefix.split('-');
             return `${getMonthNameIT(m)} ${y}`;
         }
@@ -3210,7 +3211,7 @@
                         <i data-lucide="chevron-right" class="w-4 h-4 pc-mid"></i>
                     </span>
                 </button>`).join('');
-            document.getElementById('kpi-cash-rows').innerHTML = rows || `<p class="text-xs text-slate-500">Nessuna seduta cash in questo periodo.</p>`;
+            document.getElementById('kpi-cash-rows').innerHTML = rows;
         }
 
         let cashDetailId = null;
@@ -3467,7 +3468,7 @@
             document.getElementById('kpi-tax').textContent = whole(Math.round(total) - netEst);
             document.getElementById('kpi-net').textContent = whole(netEst);
             const row = (id, color, name, amount) => `
-                <button type="button" onclick="openPaymentReport('${id}')"
+                <button type="button" ${isStorico() ? 'disabled' : `onclick="openPaymentReport('${id}')"`}
                     class="pal-${color} pc-soft w-full flex items-center justify-between gap-2 p-2.5 rounded-xl transition-opacity hover:opacity-85 cursor-pointer text-left">
                     <span class="font-bold truncate">${escapeHTML(name)}</span>
                     <span class="flex items-center gap-1.5 shrink-0">
@@ -3549,7 +3550,7 @@
                 const np = Object.keys(ms.privateByPatient).length;
                 const title = c.mode === 'patients' ? `${c.name} (${np} ${np === 1 ? 'paziente' : 'pazienti'})` : c.name;
                 return `
-                    <button type="button" ${c.mode === 'amount' ? '' : 'onclick="openCategoryDetailModal(\'' + c.id + '\')"'}
+                    <button type="button" ${c.mode === 'amount' || c.id === 'coopprog' || isStorico() ? '' : 'onclick="openCategoryDetailModal(\'' + c.id + '\')"'}
                         class="pal-${c.color} pc-soft w-full flex items-center justify-between gap-2 p-2.5 rounded-xl transition-opacity hover:opacity-85 cursor-pointer text-left">
                         <div class="min-w-0">
                             <span class="font-bold block truncate">${escapeHTML(title)}</span>
@@ -3571,11 +3572,18 @@
                         <span class="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">${fc(ms.totalEuro)}</span>
                     </div>
 
+                    <button type="button" ${isStorico() ? 'disabled' : 'onclick="openMonthSummaryModal()"'}
+                        class="mt-3 w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-default text-slate-800 text-xs font-bold text-center transition-all cursor-pointer">Dettaglio mese</button>
                     <div class="mt-3 space-y-2 text-xs">${rows}</div>`;
             }
         }
 
         // periodo del report: mese scelto, oppure l'anno intero con "Tutti i mesi" (stesso selettore degli incassi)
+        // periodo 2021-2025 (storico): le voci del report e degli incassi non sono cliccabili
+        function isStorico() {
+            return parseInt(document.getElementById('filter-year').value, 10) <= 2025;
+        }
+
         function reportPrefix() {
             const y = document.getElementById('filter-year').value || state.selectedDate.slice(0, 4);
             const m = document.getElementById('filter-month').value || state.selectedDate.slice(5, 7);
@@ -4193,7 +4201,8 @@
 
             window.addEventListener('popstate', () => {
                 if (skipPops > 0) { skipPops--; return; }
-                const top = openModals().pop();
+                const zOf = el => { const m = /z-\[?(\d+)\]?/.exec(el.className); return m ? parseInt(m[1], 10) : 0; };
+                const top = openModals().sort((a, b) => zOf(a) - zOf(b)).pop();
                 if (!top) return; // nessuna finestra aperta: il tasto indietro esce dall'app
                 if (top.id && typeof closeModal === 'function') closeModal(top.id); else top.classList.add('hidden');
                 count = openModals().length; // il passo e' gia' stato tolto dal tasto indietro
