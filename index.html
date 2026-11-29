@@ -104,6 +104,10 @@
                         <i data-lucide="clipboard-list" class="w-4 h-4 hidden sm:block"></i>
                         <span class="sm:hidden">Lavoro</span><span class="hidden sm:inline">Conteggio Lavoro</span>
                     </button>
+                    <button id="btn-chart" type="button" onclick="openChartModal()" title="Grafico" aria-label="Grafico"
+                        class="flex items-center justify-center px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition-all cursor-pointer">
+                        <i data-lucide="chart-column" class="w-4 h-4"></i>
+                    </button>
                     <button id="tab-rapporto" type="button" onclick="switchTab('rapporto')"
                         class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
                         <i data-lucide="chart-column" class="w-4 h-4 hidden sm:block"></i>
@@ -220,10 +224,19 @@
                 </div>
                 <div id="kpi-cash-rows" class="mt-3.5 space-y-2 text-xs"></div>
             </div>
-            <!-- Grafico -->
-            <div id="report-chart-card" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs"></div>
         </section>
     </main>
+
+    <!-- MODALE: GRAFICO -->
+    <div id="chart-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2"><i data-lucide="chart-column" class="w-5 h-5 text-teal-600"></i>Grafico</h3>
+                <button type="button" onclick="closeModal('chart-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="report-chart-card"></div>
+        </div>
+    </div>
 
     <!-- MODALI: IMPOSTAZIONI, TARIFFE, CATEGORIA, INFO -->
     <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -3165,7 +3178,7 @@
             document.getElementById('kpi-cash-total').textContent = fc(st.paid);
             document.getElementById('kpi-cash-due').textContent = st.due > 0 ? `Da incassare: ${fc(st.due)}` : '';
             const color = c ? c.color : 'black';
-            const rows = Object.entries(st.byPatient).filter(([, v]) => v.count > 0 || v.paid > 0)
+            const rows = Object.entries(st.byPatient).filter(([id, v]) => id !== 'storico-cash' && (v.count > 0 || v.paid > 0))
                 .sort((x, y) => x[1].name.localeCompare(y[1].name, 'it')).map(([id, v]) => `
                 <button type="button" onclick="openCashPatientDetail('${escapeAttr(id)}')"
                     class="pal-${color} pc-soft w-full flex items-center justify-between gap-2 p-2.5 rounded-xl transition-opacity hover:opacity-85 cursor-pointer text-left">
@@ -3551,9 +3564,26 @@
             const m = document.getElementById('filter-month').value || state.selectedDate.slice(5, 7);
             return m === 'all' ? y : `${y}-${m}`;
         }
+        function syncChartToPeriod() {
+            const { year, month } = periodPayments();
+            chartAnchor = month === 'all' ? `${year}-01-01` : `${year}-${month}-01`;
+            chartSel = null;
+        }
+
+        function openChartModal() {
+            if (document.getElementById('view-rapporto').classList.contains('hidden')) {
+                document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
+                document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
+            }
+            syncChartToPeriod();
+            renderChart();
+            document.getElementById('chart-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
         function onPeriodChanged() {
             const rv = document.getElementById('view-rapporto');
-            if (rv && !rv.classList.contains('hidden')) renderRapporto();
+            if (rv && !rv.classList.contains('hidden')) { syncChartToPeriod(); renderRapporto(); }
         }
 
         function renderReport() {
@@ -3573,7 +3603,7 @@
         function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 
         function chartData() {
-            if (chartAnchor && chartAnchor < '2026-01-01') chartAnchor = '2026-01-01';
+            if (chartAnchor && chartAnchor < '2021-01-01') chartAnchor = '2021-01-01';
             if (!chartAnchor) chartAnchor = getTodayISO();
             const slots = [];
             let title;
@@ -3581,7 +3611,7 @@
                 const start = weekStartISO(chartAnchor);
                 for (let i = 0; i < 7; i++) {
                     const iso = isoAdd(start, i);
-                    const ds = state.dailyLogs[iso] && iso >= '2026-01-01' ? getDayStats(iso) : { byCat: {}, totalEuro: 0 };
+                    const ds = state.dailyLogs[iso] ? getDayStats(iso) : { byCat: {}, totalEuro: 0 };
                     // nella settimana non mostro le categorie a importo mensile (es. Studio 3R)
                     const byCat = {}; let total = 0;
                     Object.entries(ds.byCat).forEach(([id, b]) => { const c = catById(id); if (c && c.mode === 'amount') return; byCat[id] = b; total += b.euro; });
@@ -3647,7 +3677,7 @@
                     <div class="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">${tog('week', 'Settimana')}${tog('year', 'Anno')}</div>
                     <label class="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer" title="Vai a un giorno">
                         <i data-lucide="calendar" class="w-4 h-4"></i>
-                        <input type="date" min="2026-01-01" value="${chartAnchor || getTodayISO()}" onchange="chartPickDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <input type="date" min="2021-01-01" value="${chartAnchor || getTodayISO()}" onchange="chartPickDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
                     </label>
                 </div>
                 <div class="mt-3 flex items-center justify-center gap-3">
@@ -3662,7 +3692,7 @@
 
         function chartPickDate(iso) {
             if (!iso) return;
-            chartAnchor = iso < '2026-01-01' ? '2026-01-01' : iso;
+            chartAnchor = iso < '2021-01-01' ? '2021-01-01' : iso;
             chartSel = null;
             renderChart();
             lucide.createIcons();
@@ -4058,7 +4088,6 @@
             const FLAG = 'fisioconto_hist_cash_totali_v1';
             try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
             const PID = 'storico-cash';
-            if (!state.cashPatients.some(x => x.id === PID)) state.cashPatients.push({ id: PID, name: 'Storico Privati Cash', deleted: true, rates: [{ from: '0000-01-01', rate: 0 }] });
             [[2021, 330], [2022, 1275], [2023, 815], [2024, 1720], [2025, 2620]].forEach(([y, amt]) => {
                 const pid = `hist-cash-${y}`;
                 if (!state.cashPayments.some(x => x.id === pid)) state.cashPayments.push({ id: pid, patientId: PID, amount: amt, date: `${y}-12-31`, note: `Privati cash ${y} (storico)` });
@@ -4169,6 +4198,7 @@
             seedHistory2022();
             seedHistory2021();
             seedHistoryCashTotals();
+            state.cashPatients = state.cashPatients.filter(x => x.id !== 'storico-cash');
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
             populateYearFilter();
