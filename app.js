@@ -1582,7 +1582,7 @@
                     <div>
                         <span class="text-xs font-semibold pc-mid block">${maturatoTitle(prefix)}</span>
                         <span class="text-2xl font-extrabold tabular-nums">${fc(b.euro)}</span>
-                        <span class="text-xs pc-mid block mt-0.5 tabular-nums">${c.mode === 'amount' ? '' : accessi + (bonusN ? ' + ' + bonusN + ' bonus' : '') + ' ' + plural(c.unit, accessi) + (subTxt ? ' (' + escapeHTML(subTxt) + ')' : '')}</span>
+                        <span class="text-xs pc-mid block mt-0.5 tabular-nums">${c.mode === 'amount' ? '' : accessi + ' ' + plural(c.unit, accessi) + (subTxt ? ' (' + escapeHTML(subTxt) + ')' : '') + (bonusN ? ' + ' + bonusN : '')}</span>
                     </div>
                 </div>`;
             let list;
