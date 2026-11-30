@@ -388,14 +388,14 @@
             persistChanges({ syncCloud: false });
         }
 
-// Studio 3R novembre 2026: maturato 250,40 € (senza bollo), incasso 262,50 € (bollo 2 € e rivalsa 4% compresi) il 10/12/2026
+// Studio 3R novembre 2026: maturato 252,40 € (fatturato intero), incasso 262,50 € (bollo 2 € e rivalsa 4% compresi) il 10/12/2026
 function fixStudio3RNovembre() {
-    const FLAG = 'fisioconto_fix_s3r_nov_v4';
+    const FLAG = 'fisioconto_fix_s3r_nov_v5';
     try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
     const c = state.categories.find(x => x.mode === 'amount' && String(x.name).trim().toLowerCase() === 'studio 3r');
     if (c) {
         const rec = getDayRecord('2026-11-29');
-        rec.counts[c.id] = 250.4;
+        rec.counts[c.id] = 252.4;
         const pid = 'seed-s3r-2026-11';
         const pay = { id: pid, cat: c.id, category: c.name, amount: 262.5, date: '2026-12-10', note: 'Studio 3R novembre 2026 (con bollo e rivalsa)', forMonth: '2026-11' };
         const i = state.payments.findIndex(x => x.id === pid);
