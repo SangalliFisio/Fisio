@@ -1472,7 +1472,7 @@
                 const hasTot = p.totali !== null && p.totali !== undefined && p.totali !== '';
                 const rem = hasTot ? Math.max(0, Number(p.totali) - domCumulativeNotes(domKey, p.id)) : null;
                 const extra = adi && hasTot ? ` (${p.totali})<br>rimanenti: ${rem}` : '';
-                const counter = adi ? `
+                const counter = adi && hasTot ? `
                     <div class="shrink-0 flex items-center gap-1">
                         <button type="button" onclick="domAccess('${escapeAttr(p.id)}', -1)" aria-label="Meno uno" class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
                         <span class="w-5 text-center text-sm font-extrabold text-slate-900 tabular-nums">${note}</span>
