@@ -1576,12 +1576,13 @@
 
             const subTxt = Object.entries(b.subs).filter(([k]) => k.includes(':') && !isBonusKey(k)).map(([k, v]) => `${keyLabel(k)}: ${v.count}`).join(' · ');
             const accessi = countNoBonus(b);
+            const bonusN = Object.entries(b.subs).filter(([k]) => isBonusKey(k)).reduce((a, [, v]) => a + v.count, 0);
             const top = `
                 <div class="pal-${c.color} pc-soft p-4 rounded-xl flex items-center justify-between gap-2">
                     <div>
                         <span class="text-xs font-semibold pc-mid block">${maturatoTitle(prefix)}</span>
                         <span class="text-2xl font-extrabold tabular-nums">${fc(b.euro)}</span>
-                        <span class="text-xs pc-mid block mt-0.5 tabular-nums">${c.mode === 'amount' ? '' : accessi + ' ' + plural(c.unit, accessi) + (subTxt ? ' (' + escapeHTML(subTxt) + ')' : '')}</span>
+                        <span class="text-xs pc-mid block mt-0.5 tabular-nums">${c.mode === 'amount' ? '' : accessi + (bonusN ? ' + ' + bonusN + ' bonus' : '') + ' ' + plural(c.unit, accessi) + (subTxt ? ' (' + escapeHTML(subTxt) + ')' : '')}</span>
                     </div>
                 </div>`;
             let list;
