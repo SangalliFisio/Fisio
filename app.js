@@ -1774,6 +1774,31 @@
             lucide.createIcons();
         }
 
+        // Privati: assegna gli incassi della categoria (che contengono il nome del paziente nella nota) alle sedute più vecchie
+        function privatiUnpaidByDay(name) {
+            const sessions = [];
+            Object.keys(state.dailyLogs).sort().forEach(dk => {
+                const n = Number(((state.dailyLogs[dk] || {}).privati || {})[name]) || 0;
+                if (n > 0) sessions.push({ date: dk, euro: n * rateFor('privati', dk) });
+            });
+            const key = String(name).toLowerCase();
+            const pl = state.payments
+                .filter(p => p.cat === 'privati' && String(p.note || '').toLowerCase().includes(key))
+                .slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+            let idx = 0, rem = pl.length ? (Number(pl[0].amount) || 0) : 0;
+            const out = {};
+            sessions.forEach(x => {
+                let need = x.euro, cover = null;
+                while (need > 0.004 && idx < pl.length) {
+                    if (rem <= 0.004) { idx++; rem = idx < pl.length ? (Number(pl[idx].amount) || 0) : 0; continue; }
+                    const take = Math.min(rem, need);
+                    need -= take; rem -= take; cover = pl[idx].id;
+                }
+                out[x.date] = { due: Math.round(Math.max(0, need) * 100) / 100, coverId: need <= 0.004 ? cover : null };
+            });
+            return out;
+        }
+
         function openPatientDetailModal(name) {
             const prefix = reportPrefix();
             const sessions = getPatientTreatmentDates(prefix, name).slice().reverse();
@@ -1782,11 +1807,21 @@
             const pc = (catById('privati') || {}).color || 'brown';
             document.getElementById('patient-detail-title').textContent = name;
             document.getElementById('patient-detail-subtitle').textContent = `${getMonthLabelIT(prefix)} · Trattamenti`;
-            const dates = sessions.length ? sessions.map(s => `
-                <button type="button" onclick="selectDateFromModal('${s.date}')" class="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 flex items-center justify-between text-left text-xs cursor-pointer">
-                    <span class="font-semibold text-slate-800">${formatWeekdayDMY(s.date)}</span>
-                    <span class="font-bold text-slate-900 tabular-nums">${s.count} ${s.count === 1 ? 'seduta' : 'sedute'} · ${fc(s.amount)}</span>
-                </button>`).join('') : `<p class="text-xs text-slate-500">Nessuna seduta in questo mese.</p>`;
+            const alloc = privatiUnpaidByDay(name);
+            const dates = sessions.length ? sessions.map(s => {
+                const al = alloc[s.date] || {};
+                const paid = s.amount > 0 && al.due <= 0.004;
+                const trash = paid && al.coverId ? `<button type="button" onclick="confirmDeletePayment('${escapeAttr(al.coverId)}')" title="Elimina il pagamento" class="w-7 h-7 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : '';
+                return `
+                <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                    <button type="button" onclick="selectDateFromModal('${s.date}')" class="font-semibold text-slate-800 text-left cursor-pointer hover:underline">${formatWeekdayDMY(s.date)}</button>
+                    <span class="flex items-center gap-2 shrink-0">
+                        <span class="font-bold text-slate-900 tabular-nums">${fc(s.amount)}</span>
+                        <span title="${paid ? 'Pagato' : 'Non pagato'}" class="w-7 h-7 rounded-lg border font-extrabold flex items-center justify-center ${paid ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'bg-rose-50 border-rose-300 text-rose-600'}">${paid ? 'V' : 'X'}</span>
+                        ${trash}
+                    </span>
+                </div>`;
+            }).join('') : `<p class="text-xs text-slate-500">Nessuna seduta in questo mese.</p>`;
             document.getElementById('patient-detail-content').innerHTML = `
                 <div class="pal-${pc} pc-soft p-4 rounded-xl">
                     <span class="text-xs font-semibold pc-mid block">Totale maturato del paziente</span>
@@ -2540,7 +2575,7 @@
             const html = `
                 <div class="grid grid-cols-3 gap-1.5">${box('Maturato', fc(v.euro))}${box('Incassato', v.payLabel ? cashPaidHTML(v.payLabel) : fc(v.paid))}${box('Da incassare', fc(v.due), v.due > 0 ? 'text-rose-700' : 'text-slate-900')}</div>
                 <button type="button" onclick="closeModal('info-modal'); openCashPayModal('${escapeAttr(id)}', true)" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer">Registra incasso</button>
-                <div>${h4('Sedute')}<div class="space-y-1.5">${days}</div></div>`;
+                <div>${h4('Date trattamenti effettuati')}<div class="space-y-1.5">${days}</div></div>`;
             openInfoModal(v.name, `${period} · ${v.count} ${v.count === 1 ? 'seduta' : 'sedute'}`, html);
         }
 
