@@ -977,25 +977,30 @@
         function importBackupJSON(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
-
-            if (!confirm('Il ripristino sostituisce TUTTI i dati attuali con quelli del file. Continuare?')) {
-                event.target.value = '';
-                return;
-            }
-
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
                     const parsed = JSON.parse(String(e.target.result || '{}'));
-                    if (!parsed || typeof parsed !== 'object') {
-                        showToast('File JSON non valido');
+                    if (!parsed || typeof parsed !== 'object' || !parsed.dailyLogs || !Array.isArray(parsed.payments)) {
+                        showToast('File non riconosciuto: non è un backup di FisioLog');
                         return;
                     }
-
+                    const fileDays = Object.keys(parsed.dailyLogs || {}).length;
+                    const fileIncassi = (parsed.payments || []).length;
+                    const fileCash = (parsed.cashPayments || []).length;
+                    const when = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('it-IT') : 'data sconosciuta';
+                    const nowDays = Object.keys(state.dailyLogs || {}).length;
+                    const msg = `Ripristinare il backup del ${when}?\n\n` +
+                        `Nel file: ${fileDays} giorni registrati, ${fileIncassi} incassi, ${fileCash} incassi privati cash.\n` +
+                        `Ora nell'app: ${nowDays} giorni registrati, ${state.payments.length} incassi, ${state.cashPayments.length} incassi privati cash.\n\n` +
+                        `I dati attuali vengono sostituiti. Prima del ripristino salvo una copia di sicurezza.`;
+                    if (!confirm(msg)) return;
+                    // copia di sicurezza dei dati attuali, recuperabile da localStorage
+                    try { localStorage.setItem('fisioconto_prima_del_ripristino', JSON.stringify(buildBackupPayload())); } catch (err) {}
                     applyDataSnapshot(parsed, new Date().toISOString());
                     persistChanges({ syncCloud: true, immediateCloud: true });
                     populateYearFilter();
-                    renderPayments();
+                    renderRapporto();
                     renderWorkView();
                     closeModal('settings-modal');
                     showToast('Backup ripristinato con successo');
@@ -1630,10 +1635,10 @@
             document.getElementById('patient-detail-title').textContent = name;
             document.getElementById('patient-detail-subtitle').textContent = `${getMonthLabelIT(prefix)} · Trattamenti`;
             const dates = sessions.length ? sessions.map(s => `
-                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
+                <button type="button" onclick="selectDateFromModal('${s.date}')" class="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 flex items-center justify-between text-left text-xs cursor-pointer">
                     <span class="font-semibold text-slate-800">${formatWeekdayDMY(s.date)}</span>
                     <span class="font-bold text-slate-900 tabular-nums">${s.count} ${s.count === 1 ? 'seduta' : 'sedute'} · ${fc(s.amount)}</span>
-                </div>`).join('') : `<p class="text-xs text-slate-500">Nessuna seduta in questo mese.</p>`;
+                </button>`).join('') : `<p class="text-xs text-slate-500">Nessuna seduta in questo mese.</p>`;
             document.getElementById('patient-detail-content').innerHTML = `
                 <div class="pal-${pc} pc-soft p-4 rounded-xl">
                     <span class="text-xs font-semibold pc-mid block">Totale maturato del paziente</span>
@@ -1732,6 +1737,20 @@
             const note = document.getElementById('quick-pay-note').value.trim();
             if (!date || Number.isNaN(amount) || amount <= 0) return;
             const c = catById(catId);
+            if (!c) { showToast('Categoria non valida'); return; }
+            const src = document.getElementById('quick-pay-source').value || 'month';
+            const prefix = payMonthPrefix || state.selectedDate.slice(0, 7);
+            if (src === 'month' || src.startsWith('cat:')) {
+                const cid = src.startsWith('cat:') ? src.slice(4) : null;
+                const ms = getMonthStats(prefix);
+                const maturato = cid ? ((ms.byCat[cid] || {}).euro || 0) : ms.totalEuro;
+                const paid = state.payments.filter(p => (p.forMonth || String(p.date).slice(0, 7)) === prefix && (!cid || p.cat === cid)).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+                const remaining = Math.round((maturato - paid) * 100) / 100;
+                // bollo (2 €) e rivalsa (4%) possono superare il maturato di poco
+                if (amount > remaining + 2.5 + 0.05 * Math.max(remaining, 0)) {
+                    if (!confirm(`L'importo (${fc(amount)}) supera il maturato ancora da incassare per questo mese (${fc(Math.max(remaining, 0))}).\n\nRegistrarlo lo stesso?`)) return;
+                }
+            }
             state.payments.push({
                 id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                 cat: catId, category: c ? c.name : '', amount, date, note,
@@ -2434,6 +2453,13 @@
             const date = document.getElementById('cash-pay-date').value;
             const note = document.getElementById('cash-pay-note').value.trim();
             if (!patientId || !date || !Number.isFinite(amount) || amount <= 0) return;
+            if (!id) {
+                const alloc = cashUnpaidByDay()[patientId] || {};
+                const due = Object.values(alloc).reduce((a, x) => a + (Number(x.due) || 0), 0);
+                if (amount > Math.round(due * 100) / 100 + 0.01) {
+                    if (!confirm(`L'importo (${fc(amount)}) supera il da incassare di questo paziente (${fc(due)}).\n\nRegistrarlo lo stesso?`)) return;
+                }
+            }
             if (id) {
                 const i = state.cashPayments.findIndex(x => x.id === id);
                 if (i === -1) return;
