@@ -1841,7 +1841,10 @@
             .map(c => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('');
 
         function openQuickPaymentModal(presetKey) {
-            const prefix = state.selectedDate.slice(0, 7);
+            // il mese è quello scelto nel report (se è un mese preciso), altrimenti quello della data selezionata
+            const rv = document.getElementById('view-rapporto');
+            const rp = rv && !rv.classList.contains('hidden') ? reportPrefix() : '';
+            const prefix = rp.length === 7 ? rp : state.selectedDate.slice(0, 7);
             payMonthPrefix = prefix;
             const ms = getMonthStats(prefix);
             let opts = `<option value="month">Totale mese (${fc(ms.totalEuro)})</option>` +
