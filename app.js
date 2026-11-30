@@ -3012,6 +3012,7 @@
             seedHistory2022();
             seedHistory2021();
             seedHistoryCashTotals();
+            fixStudio3RNovembre();
             state.cashPatients = state.cashPatients.filter(x => x.id !== 'storico-cash');
             applyTheme();
             state.cloudUrl = ''; // versione offline: nessun dato lascia il telefono
