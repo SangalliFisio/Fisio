@@ -3005,6 +3005,16 @@
 
         // correzione una tantum: novembre e dicembre 2026 tornano a 0 (si tolgono i valori inseriti in precedenza)
 
+        // niente suggerimenti di riempimento automatico (password, carte, indirizzi) sopra la tastiera
+        (function noAutofill() {
+            const apply = root => {
+                (root.querySelectorAll ? root.querySelectorAll('input, textarea, select, form') : []).forEach(el => el.setAttribute('autocomplete', 'off'));
+            };
+            apply(document);
+            new MutationObserver(muts => muts.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches && n.matches('input, textarea, select, form')) n.setAttribute('autocomplete', 'off'); apply(n); } })))
+                .observe(document.body, { childList: true, subtree: true });
+        })();
+
         // ==========================================
         // INIZIALIZZAZIONE
         // ==========================================
