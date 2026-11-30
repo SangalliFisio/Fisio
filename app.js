@@ -32,6 +32,7 @@
             patients: [...DEFAULT_PATIENTS],
             selectedPrivatePatient: DEFAULT_PATIENTS[0],
             patientsArchive: [],       // Privati rimossi dal menu (riaggiungibili dall'archivio)
+            domPatients: {},           // pazienti di RSA aperta e ADI: { 'domiciliari:rsa': [ {id, name, via, paese, sedute} ] }
             cashPatients: [],          // Privati Cash: [{ id, name, deleted, rates: [{ from, rate }] }]
             selectedCashPatient: '',
             cashPayments: [],          // incassi Privati Cash registrati a mano: [{ id, patientId, amount, date, note }]
@@ -1107,7 +1108,7 @@
 
         // ---- impostazioni salvate (categorie, tariffe, aspetto) ----
         function getSettingsObj(withLook) {
-            const o = { categories: state.categories, rateHistory: state.rateHistory, archivedPatients: state.patientsArchive || [] };
+            const o = { categories: state.categories, rateHistory: state.rateHistory, archivedPatients: state.patientsArchive || [], domPatients: state.domPatients || {} };
             if (withLook) { o.theme = state.theme; o.font = state.font; }
             return o;
         }
@@ -1151,6 +1152,9 @@
             if (withLook) {
                 state.theme = 'light';
                 state.font = 'tecnico';
+            }
+            if (st.domPatients && typeof st.domPatients === 'object' && !Array.isArray(st.domPatients)) {
+                state.domPatients = st.domPatients;
             }
             if (Array.isArray(st.archivedPatients)) {
                 state.patientsArchive = st.archivedPatients.filter(x => typeof x === 'string' && x.trim());
@@ -1435,6 +1439,81 @@
             </div></div>`;
         }
 
+        // ---- pazienti di RSA aperta e ADI (elenco per sottocategoria) ----
+        let domKey = null, domEditId = null;
+        function domList(key) {
+            return ((state.domPatients || {})[key] || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'it'));
+        }
+        function openDomPatients(key) {
+            domKey = key;
+            document.getElementById('dom-patients-title').textContent = keyLabel(key);
+            document.getElementById('dom-patients-form').classList.add('hidden');
+            renderDomPatientList();
+            document.getElementById('dom-patients-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function renderDomPatientList() {
+            document.getElementById('dom-patients-list').innerHTML = domList(domKey).map(p => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-sm font-bold text-slate-900 block truncate">${escapeHTML(p.name)}</span>
+                        <span class="text-xs text-slate-500 block truncate">${escapeHTML([p.via, p.paese].filter(Boolean).join(', ')) || '&nbsp;'}</span>
+                        <span class="text-xs font-semibold text-slate-700">${p.sedute} al mese</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="openDomPatientForm('${escapeAttr(p.id)}')" title="Modifica" class="p-2 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="deleteDomPatient('${escapeAttr(p.id)}')" title="Elimina" class="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                </div>`).join('') || '<p class="text-xs text-slate-500">Nessun paziente. Tocca "Nuovo" per aggiungerne uno.</p>';
+            lucide.createIcons();
+        }
+        function openDomPatientForm(id) {
+            domEditId = id || null;
+            const p = id ? domList(domKey).find(x => x.id === id) : null;
+            const inp = 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500';
+            const f = document.getElementById('dom-patients-form');
+            f.innerHTML = `
+                <form onsubmit="saveDomPatient(event)" class="space-y-2.5 p-3 rounded-xl border border-slate-200 bg-white">
+                    <input id="dp-name" type="text" required maxlength="60" placeholder="Nome e cognome" value="${p ? escapeAttr(p.name) : ''}" class="${inp}">
+                    <input id="dp-via" type="text" maxlength="80" placeholder="Via" value="${p ? escapeAttr(p.via || '') : ''}" class="${inp}">
+                    <input id="dp-paese" type="text" maxlength="60" placeholder="Paese" value="${p ? escapeAttr(p.paese || '') : ''}" class="${inp}">
+                    <input id="dp-sedute" type="number" min="0" step="1" inputmode="numeric" required placeholder="Sedute al mese" value="${p ? p.sedute : ''}" class="${inp}">
+                    <div class="flex gap-2 justify-end">
+                        <button type="button" onclick="document.getElementById('dom-patients-form').classList.add('hidden')" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer">Annulla</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">Salva</button>
+                    </div>
+                </form>`;
+            f.classList.remove('hidden');
+            document.getElementById('dp-name').focus();
+        }
+        function saveDomPatient(e) {
+            e.preventDefault();
+            const name = document.getElementById('dp-name').value.trim();
+            if (!name) return;
+            const via = document.getElementById('dp-via').value.trim();
+            const paese = document.getElementById('dp-paese').value.trim();
+            const sedute = Math.max(0, parseInt(document.getElementById('dp-sedute').value, 10) || 0);
+            state.domPatients = state.domPatients || {};
+            const list = state.domPatients[domKey] || (state.domPatients[domKey] = []);
+            if (domEditId) {
+                const p = list.find(x => x.id === domEditId);
+                if (p) Object.assign(p, { name, via, paese, sedute });
+            } else {
+                list.push({ id: 'dp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, via, paese, sedute });
+            }
+            domEditId = null;
+            persistChanges({ syncCloud: false });
+            document.getElementById('dom-patients-form').classList.add('hidden');
+            renderDomPatientList();
+        }
+        function deleteDomPatient(id) {
+            const p = domList(domKey).find(x => x.id === id);
+            if (!p || !confirm(`Eliminare ${p.name} dall'elenco di ${keyLabel(domKey)}?`)) return;
+            state.domPatients[domKey] = (state.domPatients[domKey] || []).filter(x => x.id !== id);
+            persistChanges({ syncCloud: false });
+            renderDomPatientList();
+        }
+
         function renderCategoryCard(c, ds, rec) {
             if (c.mode === 'cash') return renderCashCard(c, rec);
             if (c.mode === 'amount') return renderAmountCard(c, rec);
@@ -1491,6 +1570,7 @@
                             <span class="text-sm font-bold text-slate-900 block truncate">${escapeHTML(r.name)}</span>
                         </div>
                         <div class="flex items-center gap-2">
+                            ${r.key.includes(':') && !isBonusKey(r.key) ? '<button type="button" onclick="openDomPatients(\'' + r.key + '\')" aria-label="Pazienti" title="Pazienti" class="w-10 h-10 ' + BTN_MINUS + '"><i data-lucide="user" class="w-4 h-4"></i></button>' : ''}
                             <button type="button" onclick="updateCount('${r.key}', -1)" aria-label="Riduci" class="w-10 h-10 ${BTN_MINUS}"><i data-lucide="minus" class="w-4 h-4"></i></button>
                             <span class="w-7 text-center text-lg font-extrabold text-slate-900 tabular-nums">${sv.count}</span>
                             <button type="button" onclick="updateCount('${r.key}', 1)" aria-label="Aumenta" class="w-10 h-10 ${BTN_PLUS}"><i data-lucide="plus" class="w-4 h-4"></i></button>

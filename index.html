@@ -226,6 +226,20 @@
         </div>
     </div>
 
+    <div id="dom-patients-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <h3 id="dom-patients-title" class="text-lg font-bold text-slate-900"></h3>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openDomPatientForm()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">Nuovo</button>
+                    <button type="button" onclick="closeModal('dom-patients-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+            <div id="dom-patients-form" class="hidden mb-4"></div>
+            <div id="dom-patients-list" class="space-y-2"></div>
+        </div>
+    </div>
+
     <div id="cat-form-modal" class="fixed inset-0 z-[70] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
