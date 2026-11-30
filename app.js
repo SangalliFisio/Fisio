@@ -1440,7 +1440,9 @@
         }
 
         // ---- pazienti di RSA aperta e ADI (elenco per sottocategoria) ----
+        // Note: il + e il - registrano solo un appunto per il giorno; non cambiano i conteggi del Lavoro.
         let domKey = null, domEditId = null;
+        const isAdiKey = key => keyLabel(key).trim().toLowerCase() === 'adi';
         function domList(key) {
             return ((state.domPatients || {})[key] || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'it'));
         }
@@ -1452,39 +1454,82 @@
             document.getElementById('dom-patients-modal').classList.remove('hidden');
             lucide.createIcons();
         }
+        function periodoLabel(p) { return p.periodo === 'settimana' ? 'settimana' : 'mese'; }
         function renderDomPatientList() {
-            document.getElementById('dom-patients-list').innerHTML = domList(domKey).map(p => `
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <span class="text-sm font-bold text-slate-900 block truncate">${escapeHTML(p.name)}</span>
-                        <span class="text-xs text-slate-500 block truncate">${escapeHTML([p.via, p.paese].filter(Boolean).join(', ')) || '&nbsp;'}</span>
-                        <span class="text-xs font-semibold text-slate-700">${p.sedute} al mese</span>
+            const adi = isAdiKey(domKey);
+            document.getElementById('dom-patients-list').innerHTML = domList(domKey).map(p => {
+                const note = (((state.dailyLogs[state.selectedDate] || {}).domPat || {})[domKey] || {})[p.id] || 0;
+                return `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="text-sm font-bold text-slate-900 block truncate">${escapeHTML(p.name)}</span>
+                            <span class="text-xs text-slate-500 block truncate">${escapeHTML([p.via, p.paese].filter(Boolean).join(', ')) || '&nbsp;'}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="openDomPatientForm('${escapeAttr(p.id)}')" title="Modifica" class="p-2 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="deleteDomPatient('${escapeAttr(p.id)}')" title="Elimina" class="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="openDomPatientForm('${escapeAttr(p.id)}')" title="Modifica" class="p-2 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                        <button type="button" onclick="deleteDomPatient('${escapeAttr(p.id)}')" title="Elimina" class="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    <div class="mt-2 flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                            <span class="font-extrabold text-slate-900 tabular-nums">${p.sedute}</span>
+                            <button type="button" onclick="domTogglePeriodo('${escapeAttr(p.id)}')" title="Cambia settimana/mese" class="px-2 py-0.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 cursor-pointer">${periodoLabel(p)}</button>
+                            ${adi && p.totali !== null && p.totali !== undefined && p.totali !== '' ? `<span class="text-slate-500">· sedute totali <b class="text-slate-900 tabular-nums">${p.totali}</b></span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[11px] text-slate-500 mr-1">nota oggi</span>
+                            <button type="button" onclick="domAccess('${escapeAttr(p.id)}', -1)" aria-label="Meno una nota" class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+                            <span class="w-5 text-center text-sm font-extrabold text-slate-900 tabular-nums" title="Note di oggi">${note}</span>
+                            <button type="button" onclick="domAccess('${escapeAttr(p.id)}', 1)" aria-label="Più una nota" class="w-7 h-7 rounded-lg bg-teal-600 hover:bg-teal-700 text-white flex items-center justify-center cursor-pointer"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                        </div>
                     </div>
-                </div>`).join('') || '<p class="text-xs text-slate-500">Nessun paziente. Tocca "Nuovo" per aggiungerne uno.</p>';
+                </div>`;
+            }).join('') || '<p class="text-xs text-slate-500">Nessun paziente. Tocca "Nuovo" per aggiungerne uno.</p>';
             lucide.createIcons();
+        }
+        function domTogglePeriodo(id) {
+            const p = domList(domKey).find(x => x.id === id);
+            if (!p) return;
+            p.periodo = p.periodo === 'settimana' ? 'mese' : 'settimana';
+            persistChanges({ syncCloud: false });
+            renderDomPatientList();
+        }
+        function setDomPeriodoForm(v) {
+            document.getElementById('dp-periodo').value = v;
+            const on = 'px-3 py-2 text-xs font-bold bg-teal-600 text-white cursor-pointer';
+            const off = 'px-3 py-2 text-xs font-bold bg-white text-slate-700 cursor-pointer';
+            document.getElementById('dp-per-settimana').className = v === 'settimana' ? on : off;
+            document.getElementById('dp-per-mese').className = v === 'mese' ? on : off;
         }
         function openDomPatientForm(id) {
             domEditId = id || null;
             const p = id ? domList(domKey).find(x => x.id === id) : null;
+            const adi = isAdiKey(domKey);
             const inp = 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500';
+            const periodo = p && p.periodo === 'settimana' ? 'settimana' : 'mese';
             const f = document.getElementById('dom-patients-form');
             f.innerHTML = `
                 <form onsubmit="saveDomPatient(event)" class="space-y-2.5 p-3 rounded-xl border border-slate-200 bg-white">
-                    <input id="dp-name" type="text" required maxlength="60" placeholder="Nome e cognome" value="${p ? escapeAttr(p.name) : ''}" class="${inp}">
-                    <input id="dp-via" type="text" maxlength="80" placeholder="Via" value="${p ? escapeAttr(p.via || '') : ''}" class="${inp}">
-                    <input id="dp-paese" type="text" maxlength="60" placeholder="Paese" value="${p ? escapeAttr(p.paese || '') : ''}" class="${inp}">
-                    <input id="dp-sedute" type="number" min="0" step="1" inputmode="numeric" required placeholder="Sedute al mese" value="${p ? p.sedute : ''}" class="${inp}">
+                    <input type="text" required maxlength="60" placeholder="Nome e cognome" id="dp-name" value="${p ? escapeAttr(p.name) : ''}" class="${inp}">
+                    <input type="text" maxlength="80" placeholder="Via" id="dp-via" value="${p ? escapeAttr(p.via || '') : ''}" class="${inp}">
+                    <input type="text" maxlength="60" placeholder="Paese" id="dp-paese" value="${p ? escapeAttr(p.paese || '') : ''}" class="${inp}">
+                    <div class="flex items-center gap-2">
+                        <input id="dp-sedute" type="number" min="0" step="1" inputmode="numeric" required placeholder="Sedute" value="${p ? p.sedute : ''}" class="${inp} flex-1 min-w-0">
+                        <input type="hidden" id="dp-periodo" value="${periodo}">
+                        <div class="inline-flex rounded-xl border border-slate-300 overflow-hidden shrink-0">
+                            <button type="button" id="dp-per-settimana" onclick="setDomPeriodoForm('settimana')">settimana</button>
+                            <button type="button" id="dp-per-mese" onclick="setDomPeriodoForm('mese')">mese</button>
+                        </div>
+                    </div>
+                    ${adi ? `<input id="dp-totali" type="number" min="0" step="1" inputmode="numeric" placeholder="Sedute totali (facoltativo)" value="${p && p.totali !== null && p.totali !== undefined ? p.totali : ''}" class="${inp}">` : ''}
                     <div class="flex gap-2 justify-end">
                         <button type="button" onclick="document.getElementById('dom-patients-form').classList.add('hidden')" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer">Annulla</button>
                         <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">Salva</button>
                     </div>
                 </form>`;
+            setDomPeriodoForm(periodo);
             f.classList.remove('hidden');
-            document.getElementById('dp-name').focus();
         }
         function saveDomPatient(e) {
             e.preventDefault();
@@ -1493,17 +1538,32 @@
             const via = document.getElementById('dp-via').value.trim();
             const paese = document.getElementById('dp-paese').value.trim();
             const sedute = Math.max(0, parseInt(document.getElementById('dp-sedute').value, 10) || 0);
+            const periodo = document.getElementById('dp-periodo').value === 'settimana' ? 'settimana' : 'mese';
+            const totEl = document.getElementById('dp-totali');
+            const totali = totEl && totEl.value !== '' ? Math.max(0, parseInt(totEl.value, 10) || 0) : null;
             state.domPatients = state.domPatients || {};
             const list = state.domPatients[domKey] || (state.domPatients[domKey] = []);
             if (domEditId) {
                 const p = list.find(x => x.id === domEditId);
-                if (p) Object.assign(p, { name, via, paese, sedute });
+                if (p) Object.assign(p, { name, via, paese, sedute, periodo, totali });
             } else {
-                list.push({ id: 'dp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, via, paese, sedute });
+                list.push({ id: 'dp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, via, paese, sedute, periodo, totali });
             }
             domEditId = null;
             persistChanges({ syncCloud: false });
             document.getElementById('dom-patients-form').classList.add('hidden');
+            renderDomPatientList();
+        }
+        // +/- : solo nota del giorno, non entra nei conteggi
+        function domAccess(pid, delta) {
+            const rec = getDayRecord(state.selectedDate);
+            rec.domPat = rec.domPat || {};
+            const m = rec.domPat[domKey] || (rec.domPat[domKey] = {});
+            const cur = Number(m[pid]) || 0;
+            const next = Math.max(0, cur + delta);
+            if (next === cur) return;
+            if (next === 0) delete m[pid]; else m[pid] = next;
+            persistChanges({ syncCloud: false });
             renderDomPatientList();
         }
         function deleteDomPatient(id) {
