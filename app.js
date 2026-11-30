@@ -1448,7 +1448,7 @@
         }
         function openDomPatients(key) {
             domKey = key;
-            document.getElementById('dom-patients-title').textContent = keyLabel(key);
+            document.getElementById('dom-patients-title').textContent = 'Pazienti ' + keyLabel(key);
             document.getElementById('dom-patients-form').classList.add('hidden');
             renderDomPatientList();
             document.getElementById('dom-patients-modal').classList.remove('hidden');
@@ -1478,12 +1478,14 @@
                         <span class="w-5 text-center text-sm font-extrabold text-slate-900 tabular-nums">${note}</span>
                         <button type="button" onclick="domAccess('${escapeAttr(p.id)}', 1)" aria-label="Più uno" class="w-7 h-7 rounded-lg bg-teal-600 hover:bg-teal-700 text-white flex items-center justify-center cursor-pointer"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
                     </div>` : '';
+                const esaurito = rem === 0;
                 return `
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="p-3 rounded-xl ${esaurito ? 'pal-red pc-soft' : 'bg-slate-50 border border-slate-200/80'}">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <span class="text-sm font-bold text-slate-900 block truncate">${escapeHTML(p.name)}</span>
-                            <span class="text-xs text-slate-500 block truncate">${escapeHTML([p.via, p.paese].filter(Boolean).join(', ')) || '&nbsp;'}</span>
+                            <span class="text-xs text-slate-500 block truncate">${escapeHTML(p.via || '') || '&nbsp;'}</span>
+                            ${p.paese ? `<span class="text-xs text-slate-500 block truncate">${escapeHTML(p.paese)}</span>` : ''}
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             <button type="button" onclick="openDomPatientForm('${escapeAttr(p.id)}')" title="Modifica" class="p-2 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
@@ -3069,6 +3071,14 @@
         // incassi storici Privati Cash (solo incassi, nessuna seduta): paziente archiviato, un incasso per anno il 31/12
 
         // correzione una tantum: novembre e dicembre 2026 tornano a 0 (si tolgono i valori inseriti in precedenza)
+
+        // toccando fuori dalla finestra (sullo sfondo scuro) la finestra si chiude
+        document.addEventListener('click', e => {
+            const m = e.target;
+            if (m && m.classList && m.classList.contains('fixed') && m.classList.contains('inset-0') && !m.classList.contains('hidden')) {
+                if (m.id) closeModal(m.id); else m.classList.add('hidden');
+            }
+        });
 
         // niente suggerimenti di riempimento automatico (password, carte, indirizzi) sopra la tastiera
         (function noAutofill() {
