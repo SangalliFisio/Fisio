@@ -172,27 +172,11 @@
                 <div class="flex items-center gap-2">
                     <button id="kind-maturato" type="button" onclick="setChartKind('maturato')" class="px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer">Maturato</button>
                     <button id="kind-incassato" type="button" onclick="setChartKind('incassato')" class="px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer">Incassato</button>
-                    <button id="btn-chart-kinds" type="button" onclick="toggleChartKindMenu()" title="Altri grafici" aria-label="Altri grafici" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"><i data-lucide="chart-line" class="w-4 h-4"></i></button>
-                </div>
-                <div id="chart-kind-menu" class="hidden absolute right-5 top-16 z-10 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 w-60">
-                    <button type="button" onclick="openChartType('cumulativa')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 text-sm font-semibold text-slate-800 cursor-pointer">Linea cumulativa</button>
-                    <button type="button" onclick="openChartType('anno')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 text-sm font-semibold text-slate-800 cursor-pointer">Confronto anno su anno</button>
-                    <button type="button" onclick="openChartType('categorie')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 text-sm font-semibold text-slate-800 cursor-pointer">Barre per categoria</button>
+                    <button id="kind-confronto" type="button" onclick="setChartKind('confronto')" class="px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer">Confronto</button>
                 </div>
                 <button type="button" onclick="closeModal('chart-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div id="report-chart-card"></div>
-        </div>
-    </div>
-
-    <!-- MODALE: UN GRAFICO SCELTO DAL MENU -->
-    <div id="chart-type-modal" class="fixed inset-0 z-[65] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between mb-3">
-                <h3 id="chart-type-title" class="text-lg font-bold text-slate-900"></h3>
-                <button type="button" onclick="closeModal('chart-type-modal'); closeModal('chart-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
-            </div>
-            <div id="chart-type-body"></div>
         </div>
     </div>
 
