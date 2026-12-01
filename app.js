@@ -2945,8 +2945,87 @@
             chartSel = null;
         }
 
+        function toggleChartKindMenu() {
+            const menu = document.getElementById('chart-kind-menu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        // ---- altri grafici: linea cumulativa, confronto anno su anno, barre per categoria (anno scelto) ----
+        function chartTypeMonths(y) {
+            const mat = [], inc = [];
+            for (let m = 1; m <= 12; m++) {
+                const mm = String(m).padStart(2, '0');
+                mat.push(getMonthStats(`${y}-${mm}`).totalEuro);
+                inc.push(state.payments.filter(p => String(p.date || '').startsWith(`${y}-${mm}`)).reduce((a, p) => a + (Number(p.amount) || 0), 0));
+            }
+            return { mat, inc };
+        }
+        function openChartType(kind) {
+            document.getElementById('chart-kind-menu').classList.add('hidden');
+            const y = document.getElementById('filter-year').value || state.selectedDate.slice(0, 4);
+            const titles = { cumulativa: 'Linea cumulativa', anno: 'Confronto anno su anno', categorie: 'Barre per categoria' };
+            document.getElementById('chart-type-title').textContent = titles[kind] + ' · ' + y;
+            const body = document.getElementById('chart-type-body');
+            const NS = 'width="100%" viewBox="0 0 340 190" role="img"';
+            const M = ['G','F','M','A','M','G','L','A','S','O','N','D'];
+            const W = 340, H = 190, L = 40, R = 8, T = 10, B = 22;
+            if (kind === 'cumulativa') {
+                const { mat, inc } = chartTypeMonths(y);
+                const cum = a => a.reduce((acc, v, i) => { acc.push((acc[i - 1] || 0) + v); return acc; }, []);
+                const cm = cum(mat), ci = cum(inc), max = Math.max(1, ...cm, ...ci);
+                const x = i => L + i * (W - L - R) / 11, yv = v => T + (H - T - B) * (1 - v / max);
+                let out = '';
+                for (let g = 0; g <= 4; g++) { const v = max * g / 4; out += `<line x1="${L}" x2="${W-R}" y1="${yv(v)}" y2="${yv(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-4}" y="${yv(v)+3}" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".6">${Math.round(v/1000)}k</text>`; }
+                out += `<polyline fill="none" stroke="#0d9488" stroke-width="2" points="${cm.map((v, i) => x(i) + ',' + yv(v)).join(' ')}"/>`;
+                out += `<polyline fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" points="${ci.map((v, i) => x(i) + ',' + yv(v)).join(' ')}"/>`;
+                M.forEach((m, i) => out += `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity=".6">${m}</text>`);
+                body.innerHTML = `<svg ${NS} style="color:var(--text-primary)">${out}</svg>
+                    <div class="flex gap-4 text-xs font-semibold text-slate-700 mt-2"><span><span style="display:inline-block;width:12px;height:3px;background:#0d9488;margin-right:4px;vertical-align:middle"></span>Maturato cumulato</span><span><span style="display:inline-block;width:12px;height:3px;background:#f59e0b;margin-right:4px;vertical-align:middle"></span>Incassato cumulato</span></div>`;
+            } else if (kind === 'anno') {
+                const yrs = [y - 2, y - 1, y].map(String);
+                const cols = ['#94a3b8', '#0d9488', '#15803d'];
+                const data = yrs.map(yy => chartTypeMonths(yy).mat);
+                const max = Math.max(1, ...data.flat());
+                const gw = (W - L - R) / 12, bw = (gw - 4) / yrs.length;
+                let out = '';
+                for (let g = 0; g <= 4; g++) { const v = max * g / 4, yy = T + (H - T - B) * (1 - v / max); out += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-4}" y="${yy+3}" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".6">${Math.round(v/1000)}k</text>`; }
+                M.forEach((m, i) => {
+                    data.forEach((arr, j) => {
+                        const hh = (H - T - B) * arr[i] / max, xx = L + i * gw + 2 + j * bw;
+                        out += `<rect x="${xx}" y="${H-B-hh}" width="${bw-1}" height="${hh}" fill="${cols[j]}" rx="1"/>`;
+                    });
+                    out += `<text x="${L+i*gw+gw/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity=".6">${m}</text>`;
+                });
+                body.innerHTML = `<svg ${NS} style="color:var(--text-primary)">${out}</svg>
+                    <div class="flex gap-4 text-xs font-semibold text-slate-700 mt-2">${yrs.map((yy, j) => `<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cols[j]};margin-right:4px"></span>${yy}</span>`).join('')}</div>`;
+            } else {
+                const tot = {};
+                for (let m = 1; m <= 12; m++) {
+                    const ms = getMonthStats(`${y}-${String(m).padStart(2, '0')}`);
+                    Object.entries(ms.byCat).forEach(([id, b]) => { tot[id] = (tot[id] || 0) + b.euro; });
+                }
+                const items = Object.entries(tot).filter(([, v]) => v > 0).map(([id, v]) => {
+                    const c = catById(id);
+                    return { n: c ? c.name : 'Altro', v, c: c && PALETTES[c.color] ? PALETTES[c.color][3] : '#64748b' };
+                }).sort((a, b) => b.v - a.v);
+                const max = Math.max(1, ...items.map(i => i.v));
+                const LL = 110, rowH = 30;
+                let out = '';
+                items.forEach((it, i) => {
+                    const yy = 6 + i * rowH, w = (W - LL - 56) * it.v / max;
+                    out += `<text x="${LL-6}" y="${yy+15}" text-anchor="end" font-size="11" fill="currentColor">${escapeHTML(it.n)}</text>`;
+                    out += `<rect x="${LL}" y="${yy+3}" width="${w}" height="18" fill="${it.c}" rx="3"/>`;
+                    out += `<text x="${LL+w+6}" y="${yy+16}" font-size="11" fill="currentColor" fill-opacity=".7">${fc(it.v)}</text>`;
+                });
+                body.innerHTML = items.length ? `<svg width="100%" viewBox="0 0 340 ${Math.max(60, items.length * rowH + 12)}" role="img" style="color:var(--text-primary)">${out}</svg>` : '<p class="text-sm text-slate-500">Nessun maturato in questo anno.</p>';
+            }
+            document.getElementById('chart-type-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
         function setChartKind(k) {
             chartKind = k === 'incassato' ? 'incassato' : 'maturato';
+            if (chartKind === 'incassato') chartMode = 'year';
             chartSel = null;
             renderChart();
             lucide.createIcons();
@@ -2954,6 +3033,7 @@
 
         function openChartModal(kind) {
             chartKind = kind === 'incassato' ? 'incassato' : 'maturato';
+            if (chartKind === 'incassato') chartMode = 'year';
             if (document.getElementById('view-rapporto').classList.contains('hidden')) {
                 document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
                 document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
@@ -3091,7 +3171,7 @@
             el.innerHTML = `
                 <div class="flex items-center justify-center gap-2 pb-3 border-b border-slate-100">
                     <button type="button" onclick="chartGoToday()" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer">Oggi</button>
-                    <div class="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">${tog('week', 'Settimana')}${tog('year', 'Anno')}</div>
+                    <div class="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">${chartKind === 'incassato' ? '' : tog('week', 'Settimana')}${tog('year', 'Anno')}</div>
                     <label class="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer" title="Vai a un giorno">
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <input type="date" min="2021-01-01" value="${chartAnchor || getTodayISO()}" onchange="chartPickDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
@@ -3156,7 +3236,10 @@
             const m = e.target;
             if (m && m.classList && m.classList.contains('fixed') && m.classList.contains('inset-0') && !m.classList.contains('hidden')) {
                 if (m.id) closeModal(m.id); else m.classList.add('hidden');
+                if (m.id === 'chart-type-modal') closeModal('chart-modal');
             }
+            const menu = document.getElementById('chart-kind-menu');
+            if (menu && !menu.classList.contains('hidden') && !(m.closest && (m.closest('#chart-kind-menu') || m.closest('#btn-chart-kinds')))) menu.classList.add('hidden');
         });
 
         // niente suggerimenti di riempimento automatico (password, carte, indirizzi) sopra la tastiera
