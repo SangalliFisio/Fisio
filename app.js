@@ -2959,7 +2959,8 @@
             const M = ['G','F','M','A','M','G','L','A','S','O','N','D'];
             const data = yrs.map(yy => M.map((_, i) => getMonthStats(`${yy}-${String(i + 1).padStart(2, '0')}`).totalEuro));
             const max = Math.max(1, ...data.flat());
-            const W = 340, H = 190, L = 40, R = 8, T = 10, B = 22;
+            // asse Y a sinistra (allineato al titolo), grafico fino al bordo destro (come la freccia)
+            const W = 340, H = 190, L = 40, R = 0, T = 10, B = 22;
             const gw = (W - L - R) / 12, bw = (gw - 4) / yrs.length;
             let out = '';
             for (let g = 0; g <= 4; g++) {
@@ -2973,20 +2974,28 @@
                 });
                 out += `<text x="${L + i * gw + gw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity=".6">${m}</text>`;
             });
-            // totale annuo per anno: barre orizzontali
-            const totals = yrs.map((yy, j) => ({ yy, v: data[j].reduce((a, x) => a + x, 0), c: cols[j] }));
-            const tmax = Math.max(1, ...totals.map(t => t.v));
-            const LL = 56, rowH = 30, HW = 340;
-            let hb = '';
-            totals.forEach((t, i) => {
-                const yy = 6 + i * rowH, w = (HW - LL - 80) * t.v / tmax;
-                hb += `<text x="${LL - 8}" y="${yy + 15}" text-anchor="end" font-size="11" fill="currentColor">${t.yy}</text>`;
-                hb += `<rect x="${LL}" y="${yy + 3}" width="${w}" height="18" fill="${t.c}" rx="3"/>`;
-                hb += `<text x="${LL + w + 6}" y="${yy + 16}" font-size="11" fill="currentColor" fill-opacity=".8">${fc(t.v)}</text>`;
+            // totale maturato e incassato per anno: due barre per anno
+            const rows = yrs.map((yy, j) => {
+                const mat = data[j].reduce((a, x) => a + x, 0);
+                const inc = state.payments.filter(p => String(p.date || '').startsWith(String(yy))).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+                return { yy, mat, inc, c: cols[j] };
             });
+            const vmax = Math.max(1, ...rows.flatMap(r => [r.mat, r.inc]));
+            const LL = 40, HW = 340, rowH = 22, gap = 12, barMax = HW - LL - 92;
+            let hb = '';
+            rows.forEach((r, i) => {
+                const base = i * (2 * rowH + gap);
+                hb += `<text x="0" y="${base + 15}" font-size="11" font-weight="700" fill="currentColor">${r.yy}</text>`;
+                const wm = barMax * r.mat / vmax, wi = barMax * r.inc / vmax;
+                hb += `<rect x="${LL}" y="${base + 2}" width="${wm}" height="17" fill="${r.c}" rx="3"/>`;
+                hb += `<text x="${LL + wm + 6}" y="${base + 15}" font-size="11" fill="currentColor">${fc(r.mat)}</text>`;
+                hb += `<rect x="${LL}" y="${base + rowH + 2}" width="${wi}" height="17" fill="${r.c}" fill-opacity=".45" rx="3"/>`;
+                hb += `<text x="${LL + wi + 6}" y="${base + rowH + 15}" font-size="11" font-weight="700" fill="#16a34a">${fc(r.inc)}</text>`;
+            });
+            const hH = rows.length * (2 * rowH + gap);
             const NAV = 'w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center cursor-pointer';
             el.innerHTML = `
-                <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center justify-between gap-2 mb-2 pl-10">
                     <p class="text-sm font-bold text-slate-900">Confronto maturato</p>
                     <div class="flex items-center gap-1.5">
                         <button type="button" onclick="changeConfrontoYear(-1)" title="Anno precedente" class="${NAV}"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -2998,8 +3007,8 @@
                 <div class="flex justify-center items-center gap-4 text-xs font-semibold text-slate-700 mt-3">
                     ${yrs.map((yy, j) => `<span class="inline-flex items-center gap-1.5"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cols[j]}"></span>${yy}</span>`).join('')}
                 </div>
-                <p class="text-sm font-bold text-slate-900 mt-4 mb-1">Totale maturato dell'anno</p>
-                <svg width="100%" viewBox="0 0 ${HW} ${Math.max(60, totals.length * rowH + 12)}" role="img" aria-label="Totale maturato annuo per anno" style="color:var(--text-primary)">${hb}</svg>`;
+                <p class="text-sm font-bold text-slate-900 mt-4 mb-2 pl-0">Totale maturato / incassato</p>
+                <svg width="100%" viewBox="0 0 ${HW} ${hH}" role="img" aria-label="Totale maturato e incassato per anno" style="color:var(--text-primary)">${hb}</svg>`;
         }
 
         function changeConfrontoYear(delta) {
