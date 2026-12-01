@@ -3027,13 +3027,18 @@
 
         function openChartModal(kind) {
             chartKind = ['incassato', 'confronto'].includes(kind) ? kind : 'maturato';
-            if (chartKind !== 'maturato') chartMode = 'year';
+            // Maturato si apre sulla settimana; incassato e confronto restano sull'anno
+            chartMode = chartKind === 'maturato' ? 'week' : 'year';
             if (document.getElementById('view-rapporto').classList.contains('hidden')) {
+                // da Lavoro: settimana della data selezionata
                 document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
                 document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
+                chartAnchor = state.selectedDate;
+                chartSel = null;
+            } else {
+                // da Report & incassi: periodo scelto
+                syncChartToPeriod();
             }
-            syncChartToPeriod();
-            chartMode = 'year';
             renderChart();
             document.getElementById('chart-modal').classList.remove('hidden');
             lucide.createIcons();

@@ -1,6 +1,6 @@
 // Service worker: permette l'uso completamente offline.
 // Se modifichi i file dell'app, cambia il numero di versione qui sotto.
-const CACHE = 'fisiolog-v86';
+const CACHE = 'fisiolog-v87';
 const FILES = [
   './',
   './index.html',
