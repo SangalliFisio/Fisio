@@ -2949,8 +2949,11 @@
         // ---- altri grafici: linea cumulativa, confronto anno su anno, barre per categoria (anno scelto) ----
 
         // confronto degli ultimi 3 anni (maturato per mese): grigio = anno più vecchio, rosso, nero = anno scelto
+        // confronto degli ultimi 3 anni (maturato per mese) + totale annuo a barre orizzontali
+        let confrontoYear = null;
         function renderConfrontoChart(el) {
-            const y = parseInt(periodPayments().year, 10);
+            if (confrontoYear === null) confrontoYear = parseInt(periodPayments().year, 10);
+            const y = confrontoYear;
             const yrs = [y - 2, y - 1, y];
             const cols = ['#9ca3af', '#dc2626', '#111827'];
             const M = ['G','F','M','A','M','G','L','A','S','O','N','D'];
@@ -2970,12 +2973,39 @@
                 });
                 out += `<text x="${L + i * gw + gw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity=".6">${m}</text>`;
             });
+            // totale annuo per anno: barre orizzontali
+            const totals = yrs.map((yy, j) => ({ yy, v: data[j].reduce((a, x) => a + x, 0), c: cols[j] }));
+            const tmax = Math.max(1, ...totals.map(t => t.v));
+            const LL = 56, rowH = 30, HW = 340;
+            let hb = '';
+            totals.forEach((t, i) => {
+                const yy = 6 + i * rowH, w = (HW - LL - 80) * t.v / tmax;
+                hb += `<text x="${LL - 8}" y="${yy + 15}" text-anchor="end" font-size="11" fill="currentColor">${t.yy}</text>`;
+                hb += `<rect x="${LL}" y="${yy + 3}" width="${w}" height="18" fill="${t.c}" rx="3"/>`;
+                hb += `<text x="${LL + w + 6}" y="${yy + 16}" font-size="11" fill="currentColor" fill-opacity=".8">${fc(t.v)}</text>`;
+            });
+            const NAV = 'w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center cursor-pointer';
             el.innerHTML = `
-                <p class="text-center text-sm font-bold text-slate-900 mb-2">Confronto maturato · ultimi 3 anni</p>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <p class="text-sm font-bold text-slate-900">Confronto maturato</p>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="changeConfrontoYear(-1)" title="Anno precedente" class="${NAV}"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <span class="min-w-[72px] text-center text-sm font-extrabold text-slate-900 tabular-nums">${y}</span>
+                        <button type="button" onclick="changeConfrontoYear(1)" title="Anno successivo" class="${NAV}"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
                 <svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Confronto del maturato per mese negli ultimi tre anni" style="color:var(--text-primary)">${out}</svg>
                 <div class="flex justify-center items-center gap-4 text-xs font-semibold text-slate-700 mt-3">
                     ${yrs.map((yy, j) => `<span class="inline-flex items-center gap-1.5"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cols[j]}"></span>${yy}</span>`).join('')}
-                </div>`;
+                </div>
+                <p class="text-sm font-bold text-slate-900 mt-4 mb-1">Totale maturato dell'anno</p>
+                <svg width="100%" viewBox="0 0 ${HW} ${Math.max(60, totals.length * rowH + 12)}" role="img" aria-label="Totale maturato annuo per anno" style="color:var(--text-primary)">${hb}</svg>`;
+        }
+
+        function changeConfrontoYear(delta) {
+            confrontoYear = clampYear((confrontoYear === null ? parseInt(periodPayments().year, 10) : confrontoYear) + delta);
+            renderChart();
+            lucide.createIcons();
         }
 
         function setChartKind(k) {
@@ -3124,7 +3154,7 @@
                 if (b) b.className = 'px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer ' + (chartKind === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
             });
             if (chartKind === 'confronto') { renderConfrontoChart(el); return; }
-            el.innerHTML = `
+            el.innerHTML = `${chartKind === 'maturato' ? `
                 <div class="flex items-center justify-center gap-2 pb-3 border-b border-slate-100">
                     <button type="button" onclick="chartGoToday()" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer">Oggi</button>
                     <div class="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">${chartKind !== 'maturato' ? '' : tog('week', 'Settimana')}${tog('year', 'Anno')}</div>
@@ -3132,7 +3162,7 @@
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <input type="date" min="2021-01-01" value="${chartAnchor || getTodayISO()}" onchange="chartPickDate(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
                     </label>
-                </div>
+                </div>` : ''}
                 <div class="mt-3 flex items-center justify-center gap-3">
                     <button type="button" onclick="shiftChart(-1)" title="Precedente" class="${CH_NAV}"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
                     <span class="text-sm font-extrabold text-slate-900 min-w-[150px] text-center tabular-nums">${escapeHTML(title)}</span>
