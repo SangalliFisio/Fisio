@@ -2965,7 +2965,7 @@
             let out = '';
             for (let g = 0; g <= 4; g++) {
                 const v = max * g / 4, yy = T + (H - T - B) * (1 - v / max);
-                out += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 4}" y="${yy + 3}" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".6">${Math.round(v / 1000)}k</text>`;
+                out += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".12"/><text x="0" y="${yy + 3}" text-anchor="start" font-size="9" fill="currentColor" fill-opacity=".6">${Math.round(v / 1000)}k</text>`;
             }
             M.forEach((m, i) => {
                 data.forEach((arr, j) => {
@@ -2995,7 +2995,7 @@
             const hH = rows.length * (2 * rowH + gap);
             const NAV = 'w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center cursor-pointer';
             el.innerHTML = `
-                <div class="flex items-center justify-between gap-2 mb-2 pl-10">
+                <div class="flex items-center justify-between gap-2 mb-2">
                     <p class="text-sm font-bold text-slate-900 whitespace-nowrap">Confronto maturato</p>
                     <div class="flex items-center gap-1.5">
                         <button type="button" onclick="changeConfrontoYear(-1)" title="Anno precedente" class="${NAV}"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
