@@ -2985,18 +2985,18 @@
             let hb = '';
             rows.forEach((r, i) => {
                 const base = i * (2 * rowH + gap);
-                hb += `<text x="0" y="${base + 15}" font-size="11" font-weight="700" fill="currentColor">${r.yy}</text>`;
+                hb += `<text x="0" y="${base + 25}" font-size="11" font-weight="700" fill="currentColor">${r.yy}</text>`;
                 const wm = barMax * r.mat / vmax, wi = barMax * r.inc / vmax;
                 hb += `<rect x="${LL}" y="${base + 2}" width="${wm}" height="17" fill="${r.c}" rx="3"/>`;
-                hb += `<text x="${LL + wm + 6}" y="${base + 15}" font-size="11" fill="currentColor">${fc(r.mat)}</text>`;
-                hb += `<rect x="${LL}" y="${base + rowH + 2}" width="${wi}" height="17" fill="${r.c}" fill-opacity=".45" rx="3"/>`;
-                hb += `<text x="${LL + wi + 6}" y="${base + rowH + 15}" font-size="11" font-weight="700" fill="#16a34a">${fc(r.inc)}</text>`;
+                hb += `<text x="${LL + wm + 6}" y="${base + 15}" font-size="11" fill="currentColor">M: ${fc(r.mat)}</text>`;
+                hb += `<rect x="${LL}" y="${base + rowH + 2}" width="${wi}" height="17" fill="${r.c}" rx="3"/>`;
+                hb += `<text x="${LL + wi + 6}" y="${base + rowH + 15}" font-size="11" font-weight="700" fill="#16a34a">I: ${fc(r.inc)}</text>`;
             });
             const hH = rows.length * (2 * rowH + gap);
             const NAV = 'w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center cursor-pointer';
             el.innerHTML = `
                 <div class="flex items-center justify-between gap-2 mb-2 pl-10">
-                    <p class="text-sm font-bold text-slate-900">Confronto maturato</p>
+                    <p class="text-sm font-bold text-slate-900 whitespace-nowrap">Confronto maturato</p>
                     <div class="flex items-center gap-1.5">
                         <button type="button" onclick="changeConfrontoYear(-1)" title="Anno precedente" class="${NAV}"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
                         <span class="min-w-[72px] text-center text-sm font-extrabold text-slate-900 tabular-nums">${y}</span>
