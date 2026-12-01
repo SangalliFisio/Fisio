@@ -169,7 +169,7 @@
     <div id="chart-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-100 animate-fade-in max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2"><i data-lucide="chart-column" class="w-5 h-5 text-teal-600"></i>Maturato</h3>
+                <div class="flex items-center gap-2"><button id="kind-maturato" type="button" onclick="setChartKind('maturato')" class="px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer">Maturato</button><button id="kind-incassato" type="button" onclick="setChartKind('incassato')" class="px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer">Incassato</button></div>
                 <button type="button" onclick="closeModal('chart-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div id="report-chart-card"></div>

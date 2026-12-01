@@ -2945,7 +2945,15 @@
             chartSel = null;
         }
 
-        function openChartModal() {
+        function setChartKind(k) {
+            chartKind = k === 'incassato' ? 'incassato' : 'maturato';
+            chartSel = null;
+            renderChart();
+            lucide.createIcons();
+        }
+
+        function openChartModal(kind) {
+            chartKind = kind === 'incassato' ? 'incassato' : 'maturato';
             if (document.getElementById('view-rapporto').classList.contains('hidden')) {
                 document.getElementById('filter-year').value = state.selectedDate.slice(0, 4);
                 document.getElementById('filter-month').value = state.selectedDate.slice(5, 7);
@@ -2970,7 +2978,7 @@
             lucide.createIcons();
         }
 
-        let chartMode = 'week', chartAnchor = null, chartSel = null;
+        let chartMode = 'week', chartAnchor = null, chartSel = null, chartKind = 'maturato';
         const DOW_IT = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
         const CH_NAV = 'w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0';
         const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2981,25 +2989,54 @@
         function chartData() {
             if (chartAnchor && chartAnchor < '2021-01-01') chartAnchor = '2021-01-01';
             if (!chartAnchor) chartAnchor = getTodayISO();
-            const slots = [];
-            let title;
+            const incKind = chartKind === 'incassato';
+            const payByDay = {}, payByMonth = {};
+            if (incKind) state.payments.forEach(p => {
+                if (!p || !p.date) return;
+                const amt = Number(p.amount) || 0, cid = p.cat || '?';
+                const dd = String(p.date), mm = dd.slice(0, 7);
+                (payByDay[dd] = payByDay[dd] || {})[cid] = ((payByDay[dd] || {})[cid] || 0) + amt;
+                (payByMonth[mm] = payByMonth[mm] || {})[cid] = ((payByMonth[mm] || {})[cid] || 0) + amt;
+            });
+            // categorie: { id: { euro } } e totale
+            const toSlot = src => {
+                const byCat = {}; let total = 0;
+                Object.entries(src || {}).forEach(([id, v]) => {
+                    const c = catById(id);
+                    if (chartMode === 'week' && c && c.mode === 'amount') return; // nella settimana non mostro le categorie a importo mensile
+                    byCat[id] = { euro: v }; total += v;
+                });
+                return { byCat, total };
+            };
+            const slots = []; let title;
             if (chartMode === 'week') {
                 const start = weekStartISO(chartAnchor);
                 for (let i = 0; i < 7; i++) {
                     const iso = isoAdd(start, i);
-                    const ds = state.dailyLogs[iso] ? getDayStats(iso) : { byCat: {}, totalEuro: 0 };
-                    // nella settimana non mostro le categorie a importo mensile (es. Studio 3R)
-                    const byCat = {}; let total = 0;
-                    Object.entries(ds.byCat).forEach(([id, b]) => { const c = catById(id); if (c && c.mode === 'amount') return; byCat[id] = b; total += b.euro; });
-                    slots.push({ label: DOW_IT[i], sub: iso.slice(8), full: formatDateExtendedIT(iso), byCat, total });
+                    let src;
+                    if (incKind) src = payByDay[iso];
+                    else {
+                        src = {};
+                        const ds = state.dailyLogs[iso] ? getDayStats(iso) : { byCat: {} };
+                        Object.entries(ds.byCat).forEach(([id, b]) => { src[id] = b.euro; });
+                    }
+                    const r = toSlot(src);
+                    slots.push({ label: DOW_IT[i], sub: iso.slice(8), full: formatDateExtendedIT(iso), byCat: r.byCat, total: r.total });
                 }
                 title = `${formatDateShortIT(start)} – ${formatDateShortIT(isoAdd(start, 6))}`;
             } else {
                 const year = chartAnchor.slice(0, 4);
                 for (let m = 1; m <= 12; m++) {
                     const mm = String(m).padStart(2, '0');
-                    const ms = getMonthStats(`${year}-${mm}`);
-                    slots.push({ label: getMonthNameIT(mm).slice(0, 3), sub: '', full: getMonthLabelIT(`${year}-${mm}`), byCat: ms.byCat, total: ms.totalEuro });
+                    let src;
+                    if (incKind) src = payByMonth[`${year}-${mm}`];
+                    else {
+                        src = {};
+                        const ms = getMonthStats(`${year}-${mm}`);
+                        Object.entries(ms.byCat).forEach(([id, b]) => { src[id] = b.euro; });
+                    }
+                    const r = toSlot(src);
+                    slots.push({ label: getMonthNameIT(mm).slice(0, 3), sub: '', full: getMonthLabelIT(`${year}-${mm}`), byCat: r.byCat, total: r.total });
                 }
                 title = year;
             }
@@ -3047,6 +3084,10 @@
                   cats.filter(c => (sel.byCat[c.id] || {}).euro > 0).map(c => `<span class="flex items-center justify-center gap-1.5 mt-1"><span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${PALETTES[c.color][3]}"></span><span class="font-semibold text-slate-900">${escapeHTML(c.name)} · <span class="font-medium text-slate-500 tabular-nums">${fc(sel.byCat[c.id].euro)}</span></span></span>`).join('')
                 : 'Tocca una colonna per vedere il dettaglio';
             const tog = (m, label) => `<button type="button" onclick="setChartMode('${m}')" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${chartMode === m ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'}">${label}</button>`;
+            ['maturato', 'incassato'].forEach(k => {
+                const b = document.getElementById('kind-' + k);
+                if (b) b.className = 'px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer ' + (chartKind === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+            });
             el.innerHTML = `
                 <div class="flex items-center justify-center gap-2 pb-3 border-b border-slate-100">
                     <button type="button" onclick="chartGoToday()" class="px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer">Oggi</button>
